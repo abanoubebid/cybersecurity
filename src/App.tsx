@@ -69,6 +69,7 @@ export function App() {
   const [lastOutcome, setLastOutcome] = useState<ReviewOutcome | null>(null);
 
   const [undoToastRoomId, setUndoToastRoomId] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -76,6 +77,8 @@ export function App() {
 
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const retryTimerRef = useRef<number | null>(null);
+  const datasetRef = useRef<UserDataset>(dataset);
+  datasetRef.current = dataset;
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -113,12 +116,15 @@ export function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const sUser = session?.user;
       if (sUser) {
-        setUser({
-          id: sUser.id,
-          email: sUser.email || '',
-          displayName:
-            (sUser.user_metadata?.display_name as string) ||
-            (sUser.email?.split('@')[0] ?? 'User'),
+        setUser((prev) => {
+          if (prev && prev.id === sUser.id) return prev;
+          return {
+            id: sUser.id,
+            email: sUser.email || '',
+            displayName:
+              (sUser.user_metadata?.display_name as string) ||
+              (sUser.email?.split('@')[0] ?? 'User'),
+          };
         });
       } else {
         setUser(null);
@@ -129,16 +135,21 @@ export function App() {
   }, []);
 
   const flushPendingOps = useCallback(
-    async (userId: string, opsToRun: PendingOp[]) => {
+    async (
+      userId: string,
+      opsToRun: PendingOp[]
+    ): Promise<{ ok: boolean; error?: string }> => {
       if (!isCloudConfigured || opsToRun.length === 0) {
         setSyncState(navigator.onLine ? 'synced' : 'offline');
         setSyncError(null);
-        return;
+        return { ok: true };
       }
 
       if (!navigator.onLine) {
+        const msg = 'You are offline. Changes are saved locally and will sync when online.';
         setSyncState('offline');
-        return;
+        setSyncError(msg);
+        return { ok: false, error: msg };
       }
 
       setSyncState('syncing');
@@ -154,14 +165,16 @@ export function App() {
           setPendingOps([...remaining]);
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Network error while saving.';
+          const fullMsg = `Save failed: ${msg}. Your changes are safe locally.`;
           setSyncState('error');
-          setSyncError(`Save failed: ${msg}. Your changes are safe locally.`);
-          return;
+          setSyncError(fullMsg);
+          return { ok: false, error: fullMsg };
         }
       }
 
       setSyncState('synced');
       setSyncError(null);
+      return { ok: true };
     },
     []
   );
@@ -228,20 +241,35 @@ export function App() {
   }, [user, pendingOps, flushPendingOps]);
 
   const commitDatasetAndSync = useCallback(
-    (updater: (prev: UserDataset) => UserDataset, newOps: PendingOp[]) => {
-      if (!user) return;
-      setDataset((prev) => {
-        const next = updater(prev);
+    async (
+      updater: (prev: UserDataset) => UserDataset,
+      newOps: PendingOp[]
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!user) return { ok: false, error: 'Not signed in.' };
+
+      const next = updater(datasetRef.current);
+      datasetRef.current = next;
+      setDataset(next);
+
+      try {
         saveLocalDataset(user.id, next);
-        return next;
-      });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to write to local storage.';
+        setSyncState('error');
+        setSyncError(msg);
+        return { ok: false, error: msg };
+      }
 
       if (isCloudConfigured && newOps.length > 0) {
         const updatedQueue = [...loadPendingOps(user.id), ...newOps];
         savePendingOps(user.id, updatedQueue);
         setPendingOps(updatedQueue);
-        flushPendingOps(user.id, updatedQueue);
+        return await flushPendingOps(user.id, updatedQueue);
       }
+
+      setSyncState('synced');
+      setSyncError(null);
+      return { ok: true };
     },
     [user, flushPendingOps]
   );
@@ -285,76 +313,85 @@ export function App() {
     setScreen('dashboard');
   }
 
-  function handleSaveRoom(draft: EditableRoomDraft, replaceExistingId: string | null) {
+  async function handleSaveRoom(
+    draft: EditableRoomDraft,
+    replaceExistingId: string | null
+  ): Promise<{ ok: boolean; error?: string }> {
     const now = new Date();
     const nowIso = now.toISOString();
 
     if (replaceExistingId) {
-      let updatedRoom: Room | null = null;
-      commitDatasetAndSync(
+      const existing = datasetRef.current.rooms.find((r) => r.id === replaceExistingId);
+      if (!existing) {
+        return { ok: false, error: 'Existing room not found.' };
+      }
+
+      const snapshot: RoomSnapshot = {
+        name: existing.name,
+        section: existing.section,
+        groups: existing.groups,
+        updatedAt: existing.updatedAt,
+      };
+
+      const cardLookup = new Map<string, StudyCard>();
+      const groupIdByTitle = new Map<string, string>();
+      for (const eg of existing.groups) {
+        groupIdByTitle.set(eg.title.trim().toLowerCase(), eg.id);
+        for (const ec of eg.cards) {
+          cardLookup.set(`${ec.type}::${ec.q.trim()}::${ec.a.trim()}`, ec);
+        }
+      }
+
+      const mergedGroups: CardGroup[] = draft.groups.map((dg) => {
+        const existingGroupId = groupIdByTitle.get(dg.title.trim().toLowerCase());
+        return {
+          id: existingGroupId || crypto.randomUUID(),
+          title: dg.title.trim(),
+          map: dg.map,
+          cards: dg.cards.map((dc) => {
+            const key = `${dc.type}::${dc.q.trim()}::${dc.a.trim()}`;
+            const prevCard = cardLookup.get(key);
+            return {
+              id: prevCard ? prevCard.id : crypto.randomUUID(),
+              type: dc.type,
+              q: dc.q,
+              a: dc.a,
+              explain: dc.explain,
+              image: dc.image || undefined,
+              image_query: dc.image_query || undefined,
+              imageData: dc.imageData ?? prevCard?.imageData ?? null,
+              fsrs: prevCard ? prevCard.fsrs : createNewFsrsCard(now),
+            };
+          }),
+        };
+      });
+
+      const updatedRoom: Room = {
+        ...existing,
+        name: draft.room.trim(),
+        section: draft.section.trim(),
+        groups: mergedGroups,
+        previousVersion: snapshot,
+        updatedAt: nowIso,
+      };
+
+      const result = await commitDatasetAndSync(
         (prev) => ({
           ...prev,
           updatedAt: nowIso,
-          rooms: prev.rooms.map((existing) => {
-            if (existing.id !== replaceExistingId) return existing;
-
-            const snapshot: RoomSnapshot = {
-              name: existing.name,
-              section: existing.section,
-              groups: existing.groups,
-              updatedAt: existing.updatedAt,
-            };
-
-            const cardLookup = new Map<string, StudyCard>();
-            const groupIdByTitle = new Map<string, string>();
-            for (const eg of existing.groups) {
-              groupIdByTitle.set(eg.title.trim().toLowerCase(), eg.id);
-              for (const ec of eg.cards) {
-                cardLookup.set(`${ec.type}::${ec.q.trim()}::${ec.a.trim()}`, ec);
-              }
-            }
-
-            const mergedGroups: CardGroup[] = draft.groups.map((dg) => {
-              const existingGroupId = groupIdByTitle.get(dg.title.trim().toLowerCase());
-              return {
-                id: existingGroupId || crypto.randomUUID(),
-                title: dg.title.trim(),
-                map: dg.map,
-                cards: dg.cards.map((dc) => {
-                  const key = `${dc.type}::${dc.q.trim()}::${dc.a.trim()}`;
-                  const prevCard = cardLookup.get(key);
-                  return {
-                    id: prevCard ? prevCard.id : crypto.randomUUID(),
-                    type: dc.type,
-                    q: dc.q,
-                    a: dc.a,
-                    explain: dc.explain,
-                    image: dc.image || undefined,
-                    image_query: dc.image_query || undefined,
-                    imageData: dc.imageData ?? prevCard?.imageData ?? null,
-                    fsrs: prevCard ? prevCard.fsrs : createNewFsrsCard(now),
-                  };
-                }),
-              };
-            });
-
-            updatedRoom = {
-              ...existing,
-              name: draft.room.trim(),
-              section: draft.section.trim(),
-              groups: mergedGroups,
-              previousVersion: snapshot,
-              updatedAt: nowIso,
-            };
-            return updatedRoom;
-          }),
+          rooms: prev.rooms.map((r) => (r.id === replaceExistingId ? updatedRoom : r)),
         }),
-        updatedRoom ? [{ type: 'upsert_room', room: updatedRoom }] : []
+        [{ type: 'upsert_room', room: updatedRoom }]
       );
-      setUndoToastRoomId(replaceExistingId);
-      setTimeout(() => setUndoToastRoomId(null), 10000);
-      setScreen('rooms');
-      return;
+
+      if (result.ok) {
+        setSavedNotice('Saved');
+        setTimeout(() => setSavedNotice(null), 4000);
+        setUndoToastRoomId(replaceExistingId);
+        setTimeout(() => setUndoToastRoomId(null), 10000);
+        setScreen('rooms');
+      }
+      return result;
     }
 
     const newRoom: Room = {
@@ -382,7 +419,7 @@ export function App() {
       updatedAt: nowIso,
     };
 
-    commitDatasetAndSync(
+    const result = await commitDatasetAndSync(
       (prev) => ({
         ...prev,
         updatedAt: nowIso,
@@ -390,7 +427,13 @@ export function App() {
       }),
       [{ type: 'upsert_room', room: newRoom }]
     );
-    setScreen('rooms');
+
+    if (result.ok) {
+      setSavedNotice('Saved');
+      setTimeout(() => setSavedNotice(null), 4000);
+      setScreen('rooms');
+    }
+    return result;
   }
 
   function handleUndoReplace(roomId: string) {
@@ -659,6 +702,12 @@ export function App() {
         />
 
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-7xl w-full mx-auto">
+          {savedNotice && (
+            <div className="mb-4 rounded-[10px] bg-[var(--valid-bg)] text-[var(--valid-text)] border border-[var(--valid-text)]/30 px-4 py-2.5 text-sm font-semibold">
+              {savedNotice}
+            </div>
+          )}
+
           {undoToastRoomId && (
             <div className="mb-5 rounded-[10px] bg-[var(--sidebar-top)] text-white px-4 py-3 flex items-center justify-between gap-3 shadow-md">
               <span className="text-sm font-medium">

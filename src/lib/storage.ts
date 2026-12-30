@@ -54,7 +54,13 @@ export function loadLocalDataset(userId: string, fallbackName: string): UserData
 }
 
 export function saveLocalDataset(userId: string, dataset: UserDataset): void {
-  localStorage.setItem(`${DATA_PREFIX}${userId}`, JSON.stringify(dataset));
+  try {
+    localStorage.setItem(`${DATA_PREFIX}${userId}`, JSON.stringify(dataset));
+  } catch (err) {
+    const msg =
+      err instanceof Error ? err.message : 'Browser storage quota exceeded.';
+    throw new Error(`Local save failed: ${msg}`);
+  }
 }
 
 export function loadPendingOps(userId: string): PendingOp[] {

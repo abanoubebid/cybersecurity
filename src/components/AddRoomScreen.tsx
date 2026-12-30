@@ -41,7 +41,10 @@ export interface EditableRoomDraft extends Omit<ParsedRoomInput, 'groups'> {
 
 interface AddRoomScreenProps {
   existingRooms: Room[];
-  onSaveRoom: (draft: EditableRoomDraft, replaceExistingId: string | null) => void;
+  onSaveRoom: (
+    draft: EditableRoomDraft,
+    replaceExistingId: string | null
+  ) => Promise<{ ok: boolean; error?: string }>;
   onCancel: () => void;
 }
 
@@ -90,6 +93,8 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
   const [suggestionsMap, setSuggestionsMap] = useState<Record<string, CardImage[]>>({});
   const [searchDoneMap, setSearchDoneMap] = useState<Record<string, boolean>>({});
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const validation = useMemo(() => validateRoomJson(jsonText), [jsonText]);
   const lineCount = Math.max(8, jsonText.split('\n').length);
@@ -243,8 +248,9 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
     });
   }
 
-  function handleSaveClick() {
-    if (!draft || !draft.room.trim() || !draft.section.trim()) return;
+  async function handleSaveClick() {
+    if (!draft || !draft.room.trim() || !draft.section.trim() || saving) return;
+    setSaveError(null);
     const normalizedName = draft.room.trim().toLowerCase();
     const existing = existingRooms.find(
       (r) => r.name.trim().toLowerCase() === normalizedName
@@ -253,15 +259,26 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
       setPendingDuplicate(existing);
       setShowReplaceModal(true);
     } else {
-      onSaveRoom(draft, null);
+      setSaving(true);
+      const res = await onSaveRoom(draft, null);
+      setSaving(false);
+      if (!res.ok) {
+        setSaveError(res.error || 'Failed to save room.');
+      }
     }
   }
 
-  function handleConfirmReplace() {
-    if (!draft || !pendingDuplicate) return;
+  async function handleConfirmReplace() {
+    if (!draft || !pendingDuplicate || saving) return;
     setShowReplaceModal(false);
-    onSaveRoom(draft, pendingDuplicate.id);
+    setSaveError(null);
+    setSaving(true);
+    const res = await onSaveRoom(draft, pendingDuplicate.id);
+    setSaving(false);
     setPendingDuplicate(null);
+    if (!res.ok) {
+      setSaveError(res.error || 'Failed to replace room.');
+    }
   }
 
   const totalCards = draft
@@ -711,22 +728,29 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
           </div>
         )}
 
+        {saveError && (
+          <div className="rounded-[10px] px-4 py-3 border text-sm bg-[var(--pill-overdue-bg)] text-[var(--pill-overdue-text)] border-[var(--pill-overdue-text)] font-medium">
+            {saveError}
+          </div>
+        )}
+
         {/* Footer Buttons */}
         <div className="flex items-center justify-end gap-3 pt-1">
           <button
             type="button"
+            disabled={saving}
             onClick={onCancel}
-            className="px-5 py-2.5 rounded-[10px] bg-[var(--bg-page)] border border-[var(--border-card)] text-[var(--text-secondary)] text-sm font-semibold transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-[10px] bg-[var(--bg-page)] border border-[var(--border-card)] text-[var(--text-secondary)] text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="button"
-            disabled={!draft}
+            disabled={!draft || saving}
             onClick={handleSaveClick}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition-opacity cursor-pointer"
           >
-            <span>Save Room</span>
+            <span>{saving ? 'Saving...' : 'Save Room'}</span>
             <Save className="w-4 h-4" />
           </button>
         </div>

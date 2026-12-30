@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Rating } from 'ts-fsrs';
 import { validateRoomJson } from '../jsonValidator';
 import {
@@ -20,6 +20,12 @@ import {
   parseConnectionMapSteps,
   splitMixedLine,
 } from '../bidi';
+import {
+  loadLocalDataset,
+  loadPendingOps,
+  saveLocalDataset,
+  savePendingOps,
+} from '../storage';
 import { ReviewHistoryEntry, Room } from '../../types';
 
 describe('validateRoomJson (v2 groups format)', () => {
@@ -388,5 +394,79 @@ describe('bidi Arabic/English direction & <bdi> isolation', () => {
       'profile.php',
       'id=1',
     ]);
+  });
+});
+
+describe('persistence across refresh & restart', () => {
+  it('saves a new room/card to storage, survives reload, and cleans up only the test card', () => {
+    const store: Record<string, string> = {};
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => {
+        store[k] = v;
+      },
+      removeItem: (k: string) => {
+        delete store[k];
+      },
+    });
+
+    const userId = 'test-user-1';
+    const now = new Date('2026-12-30T15:00:00.000Z');
+    const testRoom: Room = {
+      id: 'room-persist-test',
+      name: 'Persistence Test Room',
+      section: 'QA',
+      groups: [
+        {
+          id: 'g-persist-1',
+          title: 'Test Group',
+          map: 'Step 1 → Step 2',
+          cards: [
+            {
+              id: 'card-persist-1',
+              type: 'basic',
+              q: 'Test question?',
+              a: 'Test answer',
+              explain: '',
+              fsrs: createNewFsrsCard(now),
+            },
+          ],
+        },
+      ],
+      previousVersion: null,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    };
+
+    // 1. Write dataset + pending op
+    saveLocalDataset(userId, {
+      rooms: [testRoom],
+      history: [],
+      displayName: 'Alex',
+      newGroupsPerDay: 2,
+      updatedAt: now.toISOString(),
+    });
+    savePendingOps(userId, [{ type: 'upsert_room', room: testRoom }]);
+
+    // 2. Simulate page refresh (read back from storage)
+    const afterRefresh = loadLocalDataset(userId, 'Alex');
+    expect(afterRefresh.rooms).toHaveLength(1);
+    expect(afterRefresh.rooms[0].groups[0].cards[0].q).toBe('Test question?');
+    expect(loadPendingOps(userId)).toHaveLength(1);
+
+    // 3. Simulate app restart after cloud confirmation (pending ops cleared)
+    savePendingOps(userId, []);
+    const afterRestart = loadLocalDataset(userId, 'Alex');
+    expect(afterRestart.rooms).toHaveLength(1);
+    expect(afterRestart.rooms[0].id).toBe('room-persist-test');
+
+    // 4. Delete only the test card/room
+    saveLocalDataset(userId, {
+      ...afterRestart,
+      rooms: afterRestart.rooms.filter((r) => r.id !== 'room-persist-test'),
+    });
+    expect(loadLocalDataset(userId, 'Alex').rooms).toHaveLength(0);
+
+    vi.unstubAllGlobals();
   });
 });
