@@ -12,7 +12,14 @@ import {
   toLocalDateString,
 } from '../fsrs';
 import { computeDashboardStats } from '../stats';
-import { getBidiInputProps, getTextDir, hasArabic, splitMixedLine } from '../bidi';
+import {
+  getBidiInputProps,
+  getTextDir,
+  hasArabic,
+  isLongOrMultiLineCommand,
+  parseConnectionMapSteps,
+  splitMixedLine,
+} from '../bidi';
 import { ReviewHistoryEntry, Room } from '../../types';
 
 describe('validateRoomJson (v2 groups format)', () => {
@@ -303,11 +310,41 @@ describe('bidi Arabic/English direction & <bdi> isolation', () => {
     });
   });
 
-  it('wraps only full commands/code in <bdi dir="ltr"> and leaves single English words & parentheses untouched', () => {
+  it('keeps full tokens (profile.php?id=6, /api/user?id=X, curl -b, --cookie) intact in <bdi dir="ltr"> and splits map on →', () => {
+    const sample =
+      'افتح profile.php?id=6 ثم جرب /api/user?id=X باستخدام curl -b و --cookie للتحقق';
+    expect(getTextDir(sample)).toBe('rtl');
+    const ltrTokens = splitMixedLine(sample)
+      .filter((s) => s.isLtrRun)
+      .map((s) => s.text);
+    expect(ltrTokens).toEqual([
+      'profile.php?id=6',
+      '/api/user?id=X',
+      'curl -b',
+      '--cookie',
+    ]);
+
+    const mapStr =
+      'افتح profile.php?id=6 → غيره إلى /api/user?id=X → استخدم curl -b مع --cookie';
+    expect(parseConnectionMapSteps(mapStr)).toEqual([
+      'افتح profile.php?id=6',
+      'غيره إلى /api/user?id=X',
+      'استخدم curl -b مع --cookie',
+    ]);
+
+    expect(isLongOrMultiLineCommand('curl -b "a=1"\nhttp://example.com')).toBe(true);
+    expect(isLongOrMultiLineCommand('اختصار لـ curl -b')).toBe(false);
+  });
+
+  it('wraps inline English/code tokens in <bdi dir="ltr"> and keeps Arabic parentheses untouched', () => {
     // 1. Single English word + Arabic parentheses
     const case1 = 'بيعمل scan (يفحص) للأجهزة المتصلة بالإنترنت';
     expect(getTextDir(case1)).toBe('rtl');
-    expect(splitMixedLine(case1)).toEqual([{ text: case1, isLtrRun: false }]);
+    expect(splitMixedLine(case1)).toEqual([
+      { text: 'بيعمل ', isLtrRun: false },
+      { text: 'scan', isLtrRun: true },
+      { text: ' (يفحص) للأجهزة المتصلة بالإنترنت', isLtrRun: false },
+    ]);
 
     // 2. Key:value filter + single English word
     const case2 = 'اكتب org:"Amazon.com" في Shodan';
@@ -315,34 +352,29 @@ describe('bidi Arabic/English direction & <bdi> isolation', () => {
     expect(splitMixedLine(case2)).toEqual([
       { text: 'اكتب ', isLtrRun: false },
       { text: 'org:"Amazon.com"', isLtrRun: true },
-      { text: ' في Shodan', isLtrRun: false },
+      { text: ' في ', isLtrRun: false },
+      { text: 'Shodan', isLtrRun: true },
     ]);
 
     // 3. Single command name + standalone flags (-v, -p)
     const case3 = 'في nc، إيه وظيفة -v و -p؟';
     expect(getTextDir(case3)).toBe('rtl');
-    expect(splitMixedLine(case3)).toEqual([
-      { text: 'في nc، إيه وظيفة ', isLtrRun: false },
-      { text: '-v', isLtrRun: true },
-      { text: ' و ', isLtrRun: false },
-      { text: '-p', isLtrRun: true },
-      { text: '؟', isLtrRun: false },
-    ]);
+    expect(
+      splitMixedLine(case3)
+        .filter((s) => s.isLtrRun)
+        .map((s) => s.text)
+    ).toEqual(['nc', '-v', '-p']);
 
     // 4. Shodan + Arabic + arrows
     const case4 = 'Shodan يفحص الأجهزة ← يسجل الخدمة';
     expect(getTextDir(case4)).toBe('rtl');
-    expect(splitMixedLine(case4)).toEqual([{ text: case4, isLtrRun: false }]);
-
-    // Multi-word command + flags
-    const case5 = 'استخدم nmap -sV و man nc على port:21';
     expect(
-      splitMixedLine(case5)
+      splitMixedLine(case4)
         .filter((s) => s.isLtrRun)
         .map((s) => s.text)
-    ).toEqual(['nmap -sV', 'man nc', 'port:21']);
+    ).toEqual(['Shodan']);
 
-    // Full curl command with quoted cookie + URL + leading -b flag + trailing id=1.
+    // 5. Full curl command with quoted cookie + URL + leading -b flag + trailing id=1.
     const case6 =
       '-b اختصار لـ cookie (تحديدًا بيحمل اسم وقيمة الكوكي). مثال: curl -b "PHPSESSID=abc123" http://MACHINE_IP/profile.php?id=1 بيبعت الطلب وكأنك داخل جلسة بالكوكي ده، والناتج بيبقى محتوى صفحة profile.php بتاعة صاحب id=1.';
     expect(
@@ -351,7 +383,9 @@ describe('bidi Arabic/English direction & <bdi> isolation', () => {
         .map((s) => s.text)
     ).toEqual([
       '-b',
+      'cookie',
       'curl -b "PHPSESSID=abc123" http://MACHINE_IP/profile.php?id=1',
+      'profile.php',
       'id=1',
     ]);
   });

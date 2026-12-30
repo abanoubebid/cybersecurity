@@ -1,5 +1,5 @@
 import React from 'react';
-import { hasArabic, splitMixedLine } from '../lib/bidi';
+import { hasArabic, isLongOrMultiLineCommand, splitMixedLine } from '../lib/bidi';
 
 interface BidiTextProps {
   text: string;
@@ -7,21 +7,28 @@ interface BidiTextProps {
   as?: 'p' | 'div' | 'span';
   /** Force every line LTR (e.g. for command answers) */
   forceLtr?: boolean;
+  /** Render inline English/code runs with .code-chip styling */
+  useCodeChips?: boolean;
 }
 
 /**
- * Renders multi-line text with per-line direction detection:
- * - Any line containing an Arabic letter renders with `dir="rtl"` and `text-align: right`.
- * - Lines without Arabic render with `dir="ltr"` and `text-align: left`.
- * - English terms and commands inside Arabic lines are wrapped in `<bdi dir="ltr">`.
+ * Reusable plain-text renderer for mixed Arabic/English content:
+ * - Multi-line or long commands render in `<pre class="code-block-pre">` (LTR).
+ * - Lines containing Arabic render with `dir="rtl"` and `text-align: right`.
+ * - Inline English terms, commands, flags, paths, and URLs inside Arabic lines
+ *   are wrapped in `<bdi dir="ltr" class="code-chip">`.
  */
 export const BidiText: React.FC<BidiTextProps> = ({
   text,
   className = '',
   as: Tag = 'div',
   forceLtr = false,
+  useCodeChips = true,
 }) => {
-  if (forceLtr) {
+  if (forceLtr || isLongOrMultiLineCommand(text)) {
+    if (text.includes('\n') || text.trim().length >= 60) {
+      return <pre className={`code-block-pre ${className}`}>{text}</pre>;
+    }
     return (
       <Tag dir="ltr" style={{ textAlign: 'left' }} className={className}>
         {text}
@@ -30,6 +37,7 @@ export const BidiText: React.FC<BidiTextProps> = ({
   }
 
   const lines = text.split('\n');
+  const chipClass = useCodeChips ? 'code-chip' : undefined;
 
   if (lines.length === 1) {
     const line = lines[0];
@@ -43,7 +51,7 @@ export const BidiText: React.FC<BidiTextProps> = ({
       >
         {segments.map((seg, i) =>
           seg.isLtrRun ? (
-            <bdi key={i} dir="ltr" className="unicode-bidi-isolate">
+            <bdi key={i} dir="ltr" className={chipClass}>
               {seg.text}
             </bdi>
           ) : (
@@ -68,7 +76,7 @@ export const BidiText: React.FC<BidiTextProps> = ({
           >
             {segments.map((seg, segIdx) =>
               seg.isLtrRun ? (
-                <bdi key={segIdx} dir="ltr" className="unicode-bidi-isolate">
+                <bdi key={segIdx} dir="ltr" className={chipClass}>
                   {seg.text}
                 </bdi>
               ) : (

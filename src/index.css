@@ -52,6 +52,74 @@
   --btn-replace: #F08937;
 
   --progress-fill: #47A358;
+
+  /* Study Review surface tokens */
+  --review-page-bg: #FAF6F2;
+  --review-card-bg: #FFFFFF;
+  --review-text: #131B33;
+  --review-accent: #2D55C9;
+  --review-code-bg: #EEF2FC;
+  --review-card-border: #DDD8D2;
+}
+
+.review-surface {
+  background-color: var(--review-page-bg);
+  color: var(--review-text);
+  font-family: 'IBM Plex Sans Arabic', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.8;
+  overflow-x: hidden;
+}
+
+.review-card {
+  background-color: var(--review-card-bg);
+  border: 1px solid var(--review-card-border);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.code-chip {
+  background-color: var(--review-code-bg);
+  color: var(--review-text);
+  font-family: Menlo, Consolas, monospace;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 0.9em;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: baseline;
+}
+
+.code-block-pre {
+  direction: ltr;
+  text-align: left;
+  background-color: var(--review-code-bg);
+  color: var(--review-text);
+  font-family: Menlo, Consolas, monospace;
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-size: 0.9em;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.step-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background-color: var(--review-accent);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 @layer base {

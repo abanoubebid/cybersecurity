@@ -34,27 +34,39 @@ export interface BidiSegment {
   isLtrRun: boolean;
 }
 
-// A single command argument: quoted string, URL, flag, key=val, or plain non-Arabic token
-// (excludes trailing sentence punctuation like `.` or `,` when followed by space/end)
-const CMD_ARG = String.raw`(?:"[^"\n]+"|'[^'\n]+'|(?:https?:\/\/|\/[A-Za-z0-9_.-]|~\/)[^\s\u0600-\u06FF()[\]{}،؛؟]+|--?[A-Za-z0-9][A-Za-z0-9_-]*|[A-Za-z0-9_.-]+(?:[:=](?:"[^"\n]+"|'[^'\n]+'|[^\s\u0600-\u06FF()[\]{}،؛؟]+))?[^\s\u0600-\u06FF()[\]{}،؛؟]*)`;
+/**
+ * Splits a connection map string on the "→" separator into trimmed steps.
+ */
+export function parseConnectionMapSteps(mapText: string): string[] {
+  const trimmed = mapText.trim();
+  if (!trimmed) return [];
+  if (!trimmed.includes('→')) return [trimmed];
+  return trimmed
+    .split('→')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 /**
- * Matches ONLY full commands (including quoted args & URLs), CLI flags,
- * key:value/filter expressions, URLs, or file paths inside Arabic text —
- * never single plain English words, and never surrounding spaces or
- * Arabic-context parentheses.
+ * Returns true when text should be rendered in a <pre> LTR block
+ * (multi-line code/commands or a long single-line command without Arabic).
  */
-const COMMAND_OR_CODE_REGEX = new RegExp(
-  [
-    // 1. Multi-word commands (e.g. curl -b "PHPSESSID=abc123" http://..., nmap -sV, man nc)
-    String.raw`[A-Za-z][A-Za-z0-9_.-]*(?:\s+${CMD_ARG})+`,
-    // 2. URLs or Unix/home paths
-    String.raw`(?:https?:\/\/|\/[A-Za-z0-9_.-]|~\/)[^\s\u0600-\u06FF()[\]{}،؛؟]+`,
-    // 3. Key:value or key=value filters (e.g. org:"Amazon.com", port:21, id=1)
-    String.raw`[A-Za-z][A-Za-z0-9_.-]*[:=](?:"[^"\n]+"|'[^'\n]+'|[^\s\u0600-\u06FF()[\]{}،؛؟.]+(?:\.[^\s\u0600-\u06FF()[\]{}،؛؟.]+)*)`,
-    // 4. Standalone CLI flags (e.g. -b, -v, -p, -l, --help)
-    String.raw`(?<![A-Za-z0-9-])--?[A-Za-z0-9][A-Za-z0-9_-]*`,
-  ].join('|'),
+export function isLongOrMultiLineCommand(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || hasArabic(trimmed)) return false;
+  if (trimmed.includes('\n')) return true;
+  if (trimmed.length >= 60 && /[/-=:]/.test(trimmed)) return true;
+  return false;
+}
+
+// Matches any contiguous English term, command, flag, path, URL, or quoted arg
+// inside Arabic text, keeping tokens like /api/user?id=X, --cookie, profile.php?id=6,
+// and curl -b together while excluding Arabic characters and surrounding brackets.
+const TOKEN_CHAR = String.raw`[^\s\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF،؛؟()[\]{}]`;
+const QUOTED_ARG = String.raw`(?:"[^"\n]+"|'[^'\n]+')`;
+const SINGLE_TOKEN = String.raw`(?:${QUOTED_ARG}|(?:https?:\/\/|\/|~\/|--?|[A-Za-z0-9])${TOKEN_CHAR}*)`;
+const INLINE_CODE_REGEX = new RegExp(
+  `${SINGLE_TOKEN}(?:\\s+${SINGLE_TOKEN})*`,
   'g'
 );
 
@@ -66,11 +78,11 @@ export function splitMixedLine(line: string): BidiSegment[] {
   const segments: BidiSegment[] = [];
   let lastIndex = 0;
 
-  for (const match of line.matchAll(COMMAND_OR_CODE_REGEX)) {
+  for (const match of line.matchAll(INLINE_CODE_REGEX)) {
     const idx = match.index ?? 0;
     let token = match[0];
 
-    // Don't include trailing sentence-ending period or comma inside <bdi>
+    // Strip trailing sentence punctuation (e.g. "." or "," at end of Arabic clause)
     while (token.endsWith('.') || token.endsWith(',')) {
       token = token.slice(0, -1);
     }

@@ -14,7 +14,12 @@ import {
 import { Grade, Rating } from 'ts-fsrs';
 import { CardGroup, CardImage, ReviewMode, Room, StudyCard } from '../types';
 import { getRatingPreviews, scheduleCardWithRating } from '../lib/fsrs';
-import { getBidiInputProps, hasArabic, splitMixedLine } from '../lib/bidi';
+import {
+  getBidiInputProps,
+  hasArabic,
+  parseConnectionMapSteps,
+  splitMixedLine,
+} from '../lib/bidi';
 import { BidiText } from './BidiText';
 import { ImageZoomModal } from './ImageZoomModal';
 
@@ -51,7 +56,7 @@ function renderClozeSegment(text: string, revealed: boolean): React.ReactNode {
         <React.Fragment key={idx}>
           {segs.map((s, sIdx) =>
             s.isLtrRun ? (
-              <bdi key={sIdx} dir="ltr">
+              <bdi key={sIdx} dir="ltr" className="code-chip">
                 {s.text}
               </bdi>
             ) : (
@@ -231,11 +236,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
     [Rating.Easy]: 'bg-[var(--blue-primary)] hover:opacity-95 text-white',
   };
 
+  const mapSteps = useMemo(() => parseConnectionMapSteps(group.map), [group.map]);
+
   return (
-    <div className="max-w-2xl mx-auto">
-      <div className="app-card overflow-hidden">
-        {/* Dark Navy Top Bar */}
-        <div className="bg-[var(--review-header)] text-white px-5 pt-4 pb-5 space-y-3">
+    <div className="review-surface rounded-[16px] p-3 sm:p-5 max-w-2xl mx-auto">
+      <div className="space-y-5">
+        {/* Dark Navy Header Card */}
+        <div className="bg-[var(--review-header)] text-white px-5 pt-4 pb-5 rounded-[16px] space-y-3">
           {mode === 'practice' && (
             <div className="text-center">
               <span className="inline-block text-[11px] font-semibold px-3 py-0.5 rounded-full bg-white/15 text-white">
@@ -255,7 +262,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
             <div className="text-sm font-semibold tracking-tight truncate text-center">
               {phase === 'map' ? (
-                <BidiText text={group.title} as="span" />
+                <BidiText text={group.title} as="span" useCodeChips={false} />
               ) : phase === 'recall-map' ? (
                 'Connection Map Recall'
               ) : (
@@ -298,37 +305,59 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
         {/* PHASE 1: Connection Map */}
         {phase === 'map' && (
-          <div className="p-6 sm:p-8 space-y-6">
-            <div>
-              <BidiText
-                text={`${room.section} • ${room.name}`}
-                as="span"
-                className="inline-block text-xs font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full"
-              />
-              <h2 className="text-2xl font-extrabold text-[#111c33] mt-3">
-                <BidiText text={group.title} as="span" />
+          <div className="space-y-5">
+            <div className="review-card space-y-2">
+              <span
+                style={{ color: 'var(--review-accent)' }}
+                className="inline-block text-xs font-bold uppercase tracking-wider"
+              >
+                <BidiText text={`${room.section} • ${room.name}`} as="span" useCodeChips={false} />
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold text-[var(--review-text)]">
+                <BidiText text={group.title} as="span" useCodeChips={false} />
               </h2>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Study the connection map first. It will be hidden during active recall.
               </p>
             </div>
 
-            <div className="rounded-2xl bg-blue-50/60 border border-blue-100 p-5 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
+            <div className="review-card space-y-4">
+              <div
+                style={{ color: 'var(--review-accent)' }}
+                className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider"
+              >
                 <GitBranch className="w-4 h-4" />
                 <span>Connection Map</span>
               </div>
-              <BidiText
-                text={group.map || 'No connection map provided for this group.'}
-                className="text-sm sm:text-base text-slate-800 leading-relaxed"
-              />
+
+              {mapSteps.length === 0 ? (
+                <p className="text-sm text-[var(--text-secondary)]">
+                  No connection map provided for this group.
+                </p>
+              ) : (
+                <ol className="space-y-3">
+                  {mapSteps.map((step, idx) => (
+                    <li
+                      key={idx}
+                      dir={hasArabic(step) ? 'rtl' : 'ltr'}
+                      className="flex items-start gap-[12px]"
+                    >
+                      <span className="step-circle mt-0.5">{idx + 1}</span>
+                      <div className="flex-1 min-w-0 text-sm sm:text-base text-[var(--review-text)]">
+                        <BidiText text={step} />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
 
             <button
               type="button"
               disabled={group.cards.length === 0}
               onClick={() => setPhase('cards')}
-              className="w-full py-3.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 disabled:opacity-40 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              style={{ backgroundColor: 'var(--review-accent)' }}
+              className="w-full py-3.5 rounded-[16px] hover:opacity-95 disabled:opacity-40 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Start Cards ({group.cards.length})</span>
               <Play className="w-4 h-4 fill-current" />
@@ -338,81 +367,96 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
         {/* PHASE 2: Active Recall Cards */}
         {phase === 'cards' && activeCard && (
-          <div className="p-6 sm:p-8 space-y-5">
-            {/* Card Type Badge */}
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-                {activeCard.type === 'type' ? (
-                  <Terminal className="w-3.5 h-3.5 text-blue-600" />
-                ) : (
-                  <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
-                )}
-                {activeCard.type}
-              </span>
-              <BidiText text={group.title} as="span" className="text-xs text-slate-400 font-medium" />
-            </div>
-
-            {/* Question */}
-            <div className="min-h-[84px] flex items-center justify-center px-2">
-              <div className="w-full text-lg sm:text-xl font-bold text-[#111c33] leading-snug">
-                {activeCard.type === 'cloze' ? (
-                  renderClozeText(activeCard.q, answerVisible)
-                ) : (
-                  <BidiText text={activeCard.q} />
-                )}
-              </div>
-            </div>
-
-            {/* Card Image (when visible) */}
-            {canShowImage && activeCard.imageData && (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setZoomImage(activeCard.imageData || null)}
-                  className="relative group block mx-auto cursor-pointer"
-                  title="Click to zoom"
+          <div className="space-y-5">
+            {/* Question Card */}
+            <div className="review-card space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  style={{ color: 'var(--review-accent)' }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider"
                 >
-                  <img
-                    src={activeCard.imageData.url}
-                    alt={activeCard.imageData.name || 'Card visual'}
-                    className="max-h-56 rounded-xl object-contain mx-auto"
-                  />
-                  <span className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-semibold inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
-                    <ZoomIn className="w-3.5 h-3.5" />
-                    Zoom
-                  </span>
-                </button>
-                <p className="text-[11px] text-center text-slate-500">
-                  {activeCard.imageData.source} • {activeCard.imageData.license}
-                  {activeCard.imageData.author ? ` • ${activeCard.imageData.author}` : ''}
-                </p>
-              </div>
-            )}
-
-            {/* Type-Command Input */}
-            {activeCard.type === 'type' && (
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-500">
-                  Type Command (case-sensitive):
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  spellCheck={false}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  value={typedCommand}
-                  onChange={(e) => setTypedCommand(e.target.value)}
-                  disabled={answerVisible}
-                  placeholder="Enter exact command..."
-                  className="w-full px-4 py-3 rounded-xl bg-[#111c33] text-emerald-300 font-mono text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  {activeCard.type === 'type' ? (
+                    <Terminal className="w-3.5 h-3.5" />
+                  ) : (
+                    <HelpCircle className="w-3.5 h-3.5" />
+                  )}
+                  {activeCard.type}
+                </span>
+                <BidiText
+                  text={group.title}
+                  as="span"
+                  useCodeChips={false}
+                  className="text-xs text-[var(--text-secondary)] font-medium truncate"
                 />
               </div>
-            )}
 
-            {/* Revealed Answer & Explanation */}
+              <div className="min-h-[72px] flex items-center justify-center">
+                <div className="w-full text-base sm:text-lg font-bold text-[var(--review-text)]">
+                  {activeCard.type === 'cloze' ? (
+                    renderClozeText(activeCard.q, answerVisible)
+                  ) : (
+                    <BidiText text={activeCard.q} />
+                  )}
+                </div>
+              </div>
+
+              {/* Card Image */}
+              {canShowImage && activeCard.imageData && (
+                <div className="rounded-[12px] border border-[var(--review-card-border)] bg-[var(--review-page-bg)] p-3 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setZoomImage(activeCard.imageData || null)}
+                    className="relative group block mx-auto cursor-pointer"
+                    title="Click to zoom"
+                  >
+                    <img
+                      src={activeCard.imageData.url}
+                      alt={activeCard.imageData.name || 'Card visual'}
+                      className="max-h-56 rounded-lg object-contain mx-auto"
+                    />
+                    <span className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-semibold inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                      <ZoomIn className="w-3.5 h-3.5" />
+                      Zoom
+                    </span>
+                  </button>
+                  <p className="text-[11px] text-center text-[var(--text-secondary)]">
+                    {activeCard.imageData.source} • {activeCard.imageData.license}
+                    {activeCard.imageData.author ? ` • ${activeCard.imageData.author}` : ''}
+                  </p>
+                </div>
+              )}
+
+              {/* Type-Command Input (always LTR) */}
+              {activeCard.type === 'type' && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-[var(--review-accent)]">
+                    Type Command (case-sensitive):
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    style={{
+                      textAlign: 'left',
+                      backgroundColor: 'var(--review-code-bg)',
+                      color: 'var(--review-text)',
+                      fontFamily: 'Menlo, Consolas, monospace',
+                    }}
+                    spellCheck={false}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    value={typedCommand}
+                    onChange={(e) => setTypedCommand(e.target.value)}
+                    disabled={answerVisible}
+                    placeholder="Enter exact command..."
+                    className="w-full px-4 py-3 rounded-[12px] border border-[var(--review-card-border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--review-accent)]"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Revealed Answer & Explanation Card */}
             {answerVisible && (
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 px-5 py-4 space-y-3">
+              <div className="review-card space-y-4">
                 {activeCard.type === 'type' && (
                   <div
                     className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full ${
@@ -436,26 +480,34 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                 )}
 
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <div
+                    style={{ color: 'var(--review-accent)' }}
+                    className="text-xs font-bold uppercase tracking-wider mb-1.5"
+                  >
                     Answer
                   </div>
                   <BidiText
                     text={activeCard.a}
                     forceLtr={activeCard.type === 'type'}
-                    className={`text-sm sm:text-base font-semibold text-[#111c33] ${
-                      activeCard.type === 'type' ? 'font-mono bg-white p-2.5 rounded-xl border border-slate-200' : ''
-                    }`}
+                    className={
+                      activeCard.type === 'type'
+                        ? 'p-3 rounded-[12px] bg-[var(--review-code-bg)] text-sm font-bold break-words'
+                        : 'text-sm sm:text-base font-bold text-[var(--review-text)]'
+                    }
                   />
                 </div>
 
                 {activeCard.explain && (
-                  <div className="pt-2 border-t border-slate-200/80">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <div className="pt-3 border-t border-[var(--review-card-border)]">
+                    <div
+                      style={{ color: 'var(--review-accent)' }}
+                      className="text-xs font-bold uppercase tracking-wider mb-1.5"
+                    >
                       Explanation
                     </div>
                     <BidiText
                       text={activeCard.explain}
-                      className="text-xs sm:text-sm text-slate-600"
+                      className="text-sm text-[var(--review-text)]"
                     />
                   </div>
                 )}
@@ -470,11 +522,11 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
               style={
                 answerVisible
                   ? undefined
-                  : { backgroundColor: 'var(--show-answer-bg)', color: 'var(--text-main)' }
+                  : { backgroundColor: 'var(--show-answer-bg)', color: 'var(--review-text)' }
               }
-              className={`w-full py-3.5 rounded-[10px] font-semibold text-sm flex items-center justify-center gap-2 transition-colors ${
+              className={`w-full py-3.5 rounded-[16px] font-bold text-sm flex items-center justify-center gap-2 transition-colors ${
                 answerVisible
-                  ? 'bg-[var(--bg-page)] text-[var(--text-secondary)] cursor-default border border-[var(--border-card)]'
+                  ? 'bg-white text-[var(--text-secondary)] cursor-default border border-[var(--review-card-border)]'
                   : 'hover:opacity-90 cursor-pointer'
               }`}
             >
@@ -496,7 +548,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                   type="button"
                   disabled={!answerVisible}
                   onClick={() => handleRate(grade)}
-                  className={`py-3 px-2 rounded-2xl font-semibold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs transition-all cursor-pointer ${buttonStyles[grade]}`}
+                  className={`py-3 px-2 rounded-[16px] font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs transition-all cursor-pointer ${buttonStyles[grade]}`}
                 >
                   <span>{label}</span>
                   {mode === 'today' && (
@@ -512,56 +564,91 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
 
         {/* PHASE 3: Explain Connection Map from Memory */}
         {phase === 'recall-map' && (
-          <div className="p-6 sm:p-8 space-y-5">
-            <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
-                <GitBranch className="w-3.5 h-3.5" />
-                Final Step
-              </span>
-              <h2 className="text-xl font-extrabold text-[#111c33] mt-3">
-                Explain How Ideas Connect
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Write from memory how the concepts in <strong dir={hasArabic(group.title) ? 'rtl' : 'ltr'}>{group.title}</strong> connect, then compare with the group map.
-              </p>
-            </div>
+          <div className="space-y-5">
+            <div className="review-card space-y-4">
+              <div>
+                <span
+                  style={{ color: 'var(--review-accent)' }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider"
+                >
+                  <GitBranch className="w-3.5 h-3.5" />
+                  Final Step
+                </span>
+                <h2 className="text-xl font-bold text-[var(--review-text)] mt-1">
+                  Explain How Ideas Connect
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+                  Write from memory how the concepts in{' '}
+                  <strong dir={hasArabic(group.title) ? 'rtl' : 'ltr'}>
+                    {group.title}
+                  </strong>{' '}
+                  connect, then compare with the group map.
+                </p>
+              </div>
 
-            <textarea
-              {...getBidiInputProps(userMapRecall)}
-              rows={4}
-              value={userMapRecall}
-              onChange={(e) => setUserMapRecall(e.target.value)}
-              placeholder="Explain the connections from memory..."
-              className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm text-[#111c33] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
-            />
+              <textarea
+                {...getBidiInputProps(userMapRecall)}
+                rows={4}
+                value={userMapRecall}
+                onChange={(e) => setUserMapRecall(e.target.value)}
+                placeholder="Explain the connections from memory..."
+                className="w-full px-4 py-3 rounded-[12px] border border-[var(--review-card-border)] text-sm text-[var(--review-text)] focus:outline-none focus:ring-2 focus:ring-[var(--review-accent)]"
+              />
+            </div>
 
             {!showMapComparison ? (
               <button
                 type="button"
                 onClick={() => setShowMapComparison(true)}
-                className="w-full py-3.5 rounded-2xl bg-[#dbeafe] hover:bg-blue-200 text-[#1d4ed8] font-semibold text-sm cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--show-answer-bg)',
+                  color: 'var(--review-text)',
+                }}
+                className="w-full py-3.5 rounded-[16px] hover:opacity-90 font-bold text-sm cursor-pointer"
               >
                 Compare with Map
               </button>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              <div className="grid grid-cols-1 gap-5">
+                <div className="review-card space-y-2">
+                  <div
+                    style={{ color: 'var(--review-accent)' }}
+                    className="text-xs font-bold uppercase tracking-wider"
+                  >
                     Your Recall
                   </div>
                   <BidiText
                     text={userMapRecall.trim() || '(Nothing typed)'}
-                    className="text-xs sm:text-sm text-slate-700"
+                    className="text-sm text-[var(--review-text)]"
                   />
                 </div>
-                <div className="rounded-2xl bg-blue-50/70 border border-blue-200 p-4">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-1.5">
+                <div className="review-card space-y-3">
+                  <div
+                    style={{ color: 'var(--review-accent)' }}
+                    className="text-xs font-bold uppercase tracking-wider"
+                  >
                     Original Map
                   </div>
-                  <BidiText
-                    text={group.map || 'No connection map provided.'}
-                    className="text-xs sm:text-sm text-slate-800"
-                  />
+                  {mapSteps.length === 0 ? (
+                    <p className="text-sm text-[var(--text-secondary)]">
+                      No connection map provided.
+                    </p>
+                  ) : (
+                    <ol className="space-y-3">
+                      {mapSteps.map((step, idx) => (
+                        <li
+                          key={idx}
+                          dir={hasArabic(step) ? 'rtl' : 'ltr'}
+                          className="flex items-start gap-[12px]"
+                        >
+                          <span className="step-circle mt-0.5">{idx + 1}</span>
+                          <div className="flex-1 min-w-0 text-sm text-[var(--review-text)]">
+                            <BidiText text={step} />
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
                 </div>
               </div>
             )}
@@ -569,7 +656,8 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
             <button
               type="button"
               onClick={handleFinishGroup}
-              className="w-full py-3.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white font-semibold text-sm shadow-sm cursor-pointer"
+              style={{ backgroundColor: 'var(--review-accent)' }}
+              className="w-full py-3.5 rounded-[16px] hover:opacity-95 text-white font-bold text-sm shadow-sm cursor-pointer"
             >
               Finish Session
             </button>
