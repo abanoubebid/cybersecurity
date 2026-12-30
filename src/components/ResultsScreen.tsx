@@ -1,32 +1,27 @@
 import React from 'react';
-import { Home, RotateCcw, Trophy } from 'lucide-react';
+import { BookOpen, Home, Trophy } from 'lucide-react';
 import { ReviewOutcome } from './ReviewScreen';
 
 interface ResultsScreenProps {
   outcome: ReviewOutcome;
-  roomName: string;
-  missedCleared: boolean;
-  onRepeatMissed: () => void;
   onBackToDashboard: () => void;
+  onBrowseRooms: () => void;
 }
 
 export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   outcome,
-  roomName,
-  missedCleared,
-  onRepeatMissed,
   onBackToDashboard,
+  onBrowseRooms,
 }) => {
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset =
-    circumference - (outcome.scorePercent / 100) * circumference;
-  const hasMissed = outcome.missedQuestions.length > 0 && !missedCleared;
+    circumference - (outcome.retentionPercent / 100) * circumference;
 
   return (
     <div className="max-w-md mx-auto">
       <div className="relative rounded-3xl bg-gradient-to-b from-[#111c33] to-[#0c1426] text-white p-8 shadow-2xl overflow-hidden text-center space-y-6">
-        {/* Subtle decorative confetti dots */}
+        {/* Decorative confetti dots */}
         <div className="pointer-events-none absolute inset-0 opacity-40" aria-hidden="true">
           <span className="absolute top-8 left-10 w-2 h-2 rounded-full bg-amber-400" />
           <span className="absolute top-14 right-12 w-2 h-2 rounded-full bg-blue-400" />
@@ -41,17 +36,13 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
         </div>
 
         <div className="relative z-10 space-y-1">
-          <h1 className="text-2xl font-extrabold tracking-tight">
-            {missedCleared ? 'All Questions Mastered!' : 'Great Job!'}
-          </h1>
-          <p className="text-sm text-slate-300">
-            {missedCleared
-              ? `You repeated and mastered all missed questions in ${roomName}.`
-              : `You've completed the review for ${roomName}.`}
+          <h1 className="text-2xl font-extrabold tracking-tight">Group Complete!</h1>
+          <p dir="auto" className="text-sm text-slate-300">
+            {outcome.roomName} — {outcome.groupTitle}
           </p>
         </div>
 
-        {/* Circular Progress Ring + Score */}
+        {/* Circular Progress Ring + Retention */}
         <div className="relative z-10 flex items-center justify-center gap-6 py-2">
           <div className="relative w-28 h-28 flex items-center justify-center">
             <svg className="w-28 h-28 -rotate-90" viewBox="0 0 104 104">
@@ -68,7 +59,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 cy="52"
                 r={radius}
                 fill="none"
-                stroke={outcome.scorePercent >= 80 ? '#22c55e' : '#f59e0b'}
+                stroke="#22c55e"
                 strokeWidth="10"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -77,45 +68,39 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
               />
             </svg>
             <span className="absolute text-xl font-extrabold text-white">
-              {outcome.scorePercent}%
+              {outcome.retentionPercent}%
             </span>
           </div>
 
           <div className="text-left">
             <div className="text-2xl font-extrabold text-white">
-              {outcome.correctFirstAttempts} / {outcome.totalQuestions}
+              {outcome.retainedFirstAttempts} / {outcome.totalCards}
             </div>
-            <div className="text-sm font-medium text-slate-300">Correct</div>
+            <div className="text-sm font-medium text-slate-300">First-Attempt Recall</div>
             <div className="text-[11px] text-slate-400 mt-1">
-              {outcome.scorePercent >= 80
-                ? 'Passed (≥ 80%) — interval advanced'
-                : 'Below 80% — resets to 1 day'}
+              Scheduled automatically with FSRS
             </div>
           </div>
         </div>
 
         {/* Actions */}
         <div className="relative z-10 space-y-3 pt-2">
-          {hasMissed && (
-            <button
-              type="button"
-              onClick={onRepeatMissed}
-              className="w-full py-3.5 rounded-2xl bg-[#2563eb] hover:bg-blue-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-900/40 cursor-pointer"
-            >
-              <span>
-                Review Missed Questions ({outcome.missedQuestions.length})
-              </span>
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          )}
-
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3.5 rounded-2xl bg-[#2563eb] hover:bg-blue-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-900/40 cursor-pointer"
           >
             <Home className="w-4 h-4" />
             <span>Back to Dashboard</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onBrowseRooms}
+            className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Browse Rooms</span>
           </button>
         </div>
       </div>

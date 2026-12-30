@@ -1,11 +1,24 @@
-import { Question } from '../types';
+import { CardType } from '../types';
+
+export interface ParsedCardInput {
+  type: CardType;
+  q: string;
+  a: string;
+  explain: string;
+  image: string;
+  image_query: string;
+}
+
+export interface ParsedGroupInput {
+  title: string;
+  map: string;
+  cards: ParsedCardInput[];
+}
 
 export interface ParsedRoomInput {
   room: string;
   section: string;
-  summary: string;
-  links: string[];
-  questions: Question[];
+  groups: ParsedGroupInput[];
 }
 
 export interface JsonValidationResult {
@@ -14,10 +27,16 @@ export interface JsonValidationResult {
   data: ParsedRoomInput | null;
 }
 
+const VALID_TYPES: CardType[] = ['basic', 'type', 'cloze', 'scenario'];
+
+function extractClozeAnswer(q: string): string {
+  const matches = [...q.matchAll(/\{\{(?:c\d+::)?([^}]+)\}\}/g)];
+  return matches.map((m) => m[1].trim()).filter(Boolean).join(', ');
+}
+
 /**
- * Validates pasted room JSON against the required format:
- * {"room":"","section":"","summary":"","links":"","questions":[{"q":"","a":""}]}
- * where "links" may be text (string) or an array of strings.
+ * Validates pasted room JSON against:
+ * {"room":"","section":"","groups":[{"title":"","map":"","cards":[{"type":"basic","q":"","a":"","explain":"","image":"","image_query":""}]}]}
  */
 export function validateRoomJson(raw: string): JsonValidationResult {
   const trimmed = raw.trim();
@@ -48,51 +67,98 @@ export function validateRoomJson(raw: string): JsonValidationResult {
     errors.push('"section" must be a non-empty string.');
   }
 
-  if (typeof obj.summary !== 'string' || obj.summary.trim().length === 0) {
-    errors.push('"summary" must be a non-empty string.');
-  }
+  const parsedGroups: ParsedGroupInput[] = [];
 
-  let normalizedLinks: string[] = [];
-  if (typeof obj.links === 'string') {
-    const linkText = obj.links.trim();
-    if (linkText.length > 0) {
-      normalizedLinks = [linkText];
-    }
-  } else if (Array.isArray(obj.links)) {
-    const invalidLink = obj.links.some((item) => typeof item !== 'string');
-    if (invalidLink) {
-      errors.push('"links" array must contain only strings.');
-    } else {
-      normalizedLinks = (obj.links as string[]).map((s) => s.trim()).filter(Boolean);
-    }
-  } else if (obj.links === undefined) {
-    errors.push('"links" field is required (string or array of strings).');
+  if (!Array.isArray(obj.groups) || obj.groups.length === 0) {
+    errors.push('"groups" must be a non-empty array of group objects.');
   } else {
-    errors.push('"links" must be a string or an array of strings.');
-  }
-
-  const normalizedQuestions: Question[] = [];
-  if (!Array.isArray(obj.questions) || obj.questions.length === 0) {
-    errors.push('"questions" must be a non-empty array of { "q": "...", "a": "..." } objects.');
-  } else {
-    obj.questions.forEach((item, index) => {
-      if (typeof item !== 'object' || item === null || Array.isArray(item)) {
-        errors.push(`Question #${index + 1} must be an object with "q" and "a".`);
+    obj.groups.forEach((gRaw, gIdx) => {
+      if (typeof gRaw !== 'object' || gRaw === null || Array.isArray(gRaw)) {
+        errors.push(`Group #${gIdx + 1} must be an object.`);
         return;
       }
-      const qObj = item as Record<string, unknown>;
-      const qValid = typeof qObj.q === 'string' && qObj.q.trim().length > 0;
-      const aValid = typeof qObj.a === 'string' && qObj.a.trim().length > 0;
-      if (!qValid) {
-        errors.push(`Question #${index + 1} is missing a non-empty "q" string.`);
+      const g = gRaw as Record<string, unknown>;
+      const titleValid = typeof g.title === 'string' && g.title.trim().length > 0;
+      const gTitle = titleValid ? (g.title as string).trim() : `Group #${gIdx + 1}`;
+      if (!titleValid) {
+        errors.push(`Group #${gIdx + 1} is missing a non-empty "title" string.`);
       }
-      if (!aValid) {
-        errors.push(`Question #${index + 1} is missing a non-empty "a" string.`);
+
+      if (g.map !== undefined && typeof g.map !== 'string') {
+        errors.push(`Group "${gTitle}" has a non-string "map" field.`);
       }
-      if (qValid && aValid) {
-        normalizedQuestions.push({
-          q: (qObj.q as string).trim(),
-          a: (qObj.a as string).trim(),
+      const mapStr = typeof g.map === 'string' ? g.map.trim() : '';
+
+      const parsedCards: ParsedCardInput[] = [];
+      if (!Array.isArray(g.cards) || g.cards.length === 0) {
+        errors.push(`Group "${gTitle}" must have a non-empty "cards" array.`);
+      } else {
+        if (g.cards.length > 10) {
+          errors.push(
+            `Group "${gTitle}" has ${g.cards.length} cards (maximum 10 connected cards per group).`
+          );
+        }
+
+        g.cards.forEach((cRaw, cIdx) => {
+          if (typeof cRaw !== 'object' || cRaw === null || Array.isArray(cRaw)) {
+            errors.push(`Group "${gTitle}" card #${cIdx + 1} must be an object.`);
+            return;
+          }
+          const c = cRaw as Record<string, unknown>;
+
+          let cardType: CardType = 'basic';
+          if (c.type !== undefined) {
+            if (typeof c.type === 'string' && VALID_TYPES.includes(c.type as CardType)) {
+              cardType = c.type as CardType;
+            } else {
+              errors.push(
+                `Group "${gTitle}" card #${cIdx + 1} has invalid "type" (${String(c.type)}). Allowed: basic, type, cloze, scenario.`
+              );
+            }
+          }
+
+          const qValid = typeof c.q === 'string' && c.q.trim().length > 0;
+          if (!qValid) {
+            errors.push(`Group "${gTitle}" card #${cIdx + 1} is missing a non-empty "q".`);
+          }
+          const qStr = qValid ? (c.q as string).trim() : '';
+
+          let aStr = typeof c.a === 'string' ? c.a.trim() : '';
+          if (!aStr && cardType === 'cloze' && qStr) {
+            aStr = extractClozeAnswer(qStr);
+          }
+          if (!aStr) {
+            errors.push(`Group "${gTitle}" card #${cIdx + 1} is missing a non-empty "a".`);
+          }
+
+          if (c.explain !== undefined && typeof c.explain !== 'string') {
+            errors.push(`Group "${gTitle}" card #${cIdx + 1} "explain" must be a string.`);
+          }
+          if (c.image !== undefined && typeof c.image !== 'string') {
+            errors.push(`Group "${gTitle}" card #${cIdx + 1} "image" must be a string.`);
+          }
+          if (c.image_query !== undefined && typeof c.image_query !== 'string') {
+            errors.push(`Group "${gTitle}" card #${cIdx + 1} "image_query" must be a string.`);
+          }
+
+          if (qValid && aStr) {
+            parsedCards.push({
+              type: cardType,
+              q: qStr,
+              a: aStr,
+              explain: typeof c.explain === 'string' ? c.explain.trim() : '',
+              image: typeof c.image === 'string' ? c.image.trim() : '',
+              image_query: typeof c.image_query === 'string' ? c.image_query.trim() : '',
+            });
+          }
+        });
+      }
+
+      if (titleValid && parsedCards.length > 0) {
+        parsedGroups.push({
+          title: (g.title as string).trim(),
+          map: mapStr,
+          cards: parsedCards,
         });
       }
     });
@@ -108,9 +174,7 @@ export function validateRoomJson(raw: string): JsonValidationResult {
     data: {
       room: (obj.room as string).trim(),
       section: (obj.section as string).trim(),
-      summary: (obj.summary as string).trim(),
-      links: normalizedLinks,
-      questions: normalizedQuestions,
+      groups: parsedGroups,
     },
   };
 }

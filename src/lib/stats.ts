@@ -1,16 +1,34 @@
-import { ReviewHistoryEntry, Room } from '../types';
+import { CardGroup, ReviewHistoryEntry, Room, StudyCard } from '../types';
 import {
   addDaysToDateString,
-  isRoomDueToday,
-  isRoomOverdue,
+  getGroupEarliestDueDate,
+  isGroupDueToday,
+  isGroupOverdue,
   toLocalDateString,
-} from './spacedRepetition';
+} from './fsrs';
 
 export interface DailyProgressPoint {
   dayLabel: string; // Mon..Sun
   dateStr: string;
-  score: number | null; // null if no reviews that day
+  score: number | null;
   reviewsCount: number;
+}
+
+export interface WeakCardItem {
+  roomId: string;
+  roomName: string;
+  groupId: string;
+  groupTitle: string;
+  card: StudyCard;
+}
+
+export interface DueGroupItem {
+  roomId: string;
+  roomName: string;
+  section: string;
+  group: CardGroup;
+  earliestDueDate: string;
+  isOverdue: boolean;
 }
 
 export interface DashboardStats {
@@ -20,23 +38,22 @@ export interface DashboardStats {
   retentionPercent: number;
   weeklyProgress: DailyProgressPoint[];
   consistencyDays: number;
+  dueGroups: DueGroupItem[];
+  weakCards: WeakCardItem[];
 }
 
 const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
-/**
- * Returns the Monday YYYY-MM-DD of the week containing `now`.
- */
 export function getStartOfWeekMonday(now: Date = new Date()): string {
   const local = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const day = local.getDay(); // 0=Sun, 1=Mon, ... 6=Sat
+  const day = local.getDay();
   const diffToMonday = day === 0 ? -6 : 1 - day;
   local.setDate(local.getDate() + diffToMonday);
   return toLocalDateString(local);
 }
 
 /**
- * Computes all dashboard statistics strictly from real user rooms and review history.
+ * Computes all dashboard statistics strictly from real user rooms, groups, cards, and review history.
  */
 export function computeDashboardStats(
   rooms: Room[],
@@ -45,26 +62,83 @@ export function computeDashboardStats(
 ): DashboardStats {
   const today = toLocalDateString(now);
 
-  const dueTodayCount = rooms.filter((r) => isRoomDueToday(r, today)).length;
-  const overdueCount = rooms.filter((r) => isRoomOverdue(r, today)).length;
-  const roomsStudiedCount = rooms.filter((r) => r.schedule.reviewCount > 0).length;
+  let dueTodayCount = 0;
+  let overdueCount = 0;
+  const dueGroups: DueGroupItem[] = [];
+  const weakCards: WeakCardItem[] = [];
 
-  // Retention = correct first attempts in the last 30 days
+  for (const room of rooms) {
+    for (const group of room.groups) {
+      if (group.cards.length === 0) continue;
+      const overdue = isGroupOverdue(group, today);
+      const dueToday = isGroupDueToday(group, today);
+
+      if (overdue) overdueCount++;
+      else if (dueToday) dueTodayCount++;
+
+      if (overdue || dueToday) {
+        dueGroups.push({
+          roomId: room.id,
+          roomName: room.name,
+          section: room.section,
+          group,
+          earliestDueDate: getGroupEarliestDueDate(group),
+          isOverdue: overdue,
+        });
+      }
+
+      for (const card of group.cards) {
+        if ((card.fsrs.lapses ?? 0) > 0) {
+          weakCards.push({
+            roomId: room.id,
+            roomName: room.name,
+            groupId: group.id,
+            groupTitle: group.title,
+            card,
+          });
+        }
+      }
+    }
+  }
+
+  dueGroups.sort((a, b) => a.earliestDueDate.localeCompare(b.earliestDueDate));
+  weakCards.sort((a, b) => {
+    const lapseDiff = (b.card.fsrs.lapses ?? 0) - (a.card.fsrs.lapses ?? 0);
+    if (lapseDiff !== 0) return lapseDiff;
+    return (a.card.fsrs.stability ?? 0) - (b.card.fsrs.stability ?? 0);
+  });
+
+  const roomsStudiedCount = rooms.filter((r) =>
+    r.groups.some((g) => g.cards.some((c) => (c.fsrs.reps ?? 0) > 0))
+  ).length;
+
+  // Retention = cards NOT marked Again on first attempt in the last 30 days
   const thirtyDaysAgoMs = now.getTime() - 30 * 24 * 60 * 60 * 1000;
   const recentHistory = history.filter(
     (entry) => new Date(entry.reviewedAt).getTime() >= thirtyDaysAgoMs
   );
 
   let totalFirstAttempts = 0;
-  let totalCorrectFirst = 0;
+  let totalRetainedFirst = 0;
   for (const entry of recentHistory) {
-    totalFirstAttempts += entry.totalQuestions;
-    totalCorrectFirst += entry.correctFirstAttempts;
+    const legacy = entry as unknown as Record<string, unknown>;
+    const count =
+      typeof entry.totalCards === 'number'
+        ? entry.totalCards
+        : Number(legacy.totalQuestions ?? 0);
+    const retained =
+      typeof entry.retainedFirstAttempts === 'number'
+        ? entry.retainedFirstAttempts
+        : Number(legacy.correctFirstAttempts ?? 0);
+    totalFirstAttempts += count;
+    totalRetainedFirst += retained;
   }
-  const retentionPercent =
-    totalFirstAttempts > 0 ? Math.round((totalCorrectFirst / totalFirstAttempts) * 100) : 0;
 
-  // Weekly chart (Mon..Sun of current week) = daily score
+  const retentionPercent =
+    totalFirstAttempts > 0
+      ? Math.round((totalRetainedFirst / totalFirstAttempts) * 100)
+      : 0;
+
   const mondayStr = getStartOfWeekMonday(now);
   const weeklyProgress: DailyProgressPoint[] = WEEK_DAYS.map((dayLabel, idx) => {
     const dateStr = addDaysToDateString(mondayStr, idx);
@@ -72,13 +146,23 @@ export function computeDashboardStats(
     if (dayEntries.length === 0) {
       return { dayLabel, dateStr, score: null, reviewsCount: 0 };
     }
-    const dayQuestions = dayEntries.reduce((acc, e) => acc + e.totalQuestions, 0);
-    const dayCorrect = dayEntries.reduce((acc, e) => acc + e.correctFirstAttempts, 0);
-    const avgScore = dayQuestions > 0 ? Math.round((dayCorrect / dayQuestions) * 100) : 0;
+    let dayCards = 0;
+    let dayRetained = 0;
+    for (const e of dayEntries) {
+      const legacy = e as unknown as Record<string, unknown>;
+      dayCards +=
+        typeof e.totalCards === 'number'
+          ? e.totalCards
+          : Number(legacy.totalQuestions ?? 0);
+      dayRetained +=
+        typeof e.retainedFirstAttempts === 'number'
+          ? e.retainedFirstAttempts
+          : Number(legacy.correctFirstAttempts ?? 0);
+    }
+    const avgScore = dayCards > 0 ? Math.round((dayRetained / dayCards) * 100) : 0;
     return { dayLabel, dateStr, score: avgScore, reviewsCount: dayEntries.length };
   });
 
-  // Consistency = distinct days reviewed this week
   const consistencyDays = weeklyProgress.filter((d) => d.reviewsCount > 0).length;
 
   return {
@@ -88,5 +172,7 @@ export function computeDashboardStats(
     retentionPercent,
     weeklyProgress,
     consistencyDays,
+    dueGroups,
+    weakCards,
   };
 }

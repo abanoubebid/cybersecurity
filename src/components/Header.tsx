@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Bell, RefreshCw, Search, X } from 'lucide-react';
 import { Room, Screen, SyncState } from '../types';
-import { getDaysOverdue, isRoomDueOrOverdue, isRoomOverdue } from '../lib/spacedRepetition';
+import {
+  getGroupDaysOverdue,
+  getGroupEarliestDueDate,
+  isGroupDueOrOverdue,
+  isGroupOverdue,
+} from '../lib/fsrs';
 import { Logo } from './Logo';
 
 interface HeaderProps {
@@ -9,7 +14,7 @@ interface HeaderProps {
   onSearchChange: (q: string) => void;
   rooms: Room[];
   displayName: string;
-  onStartReview: (roomId: string) => void;
+  onStartReview: (roomId: string, groupId: string) => void;
   onNavigate: (screen: Screen) => void;
   syncState: SyncState;
   syncError: string | null;
@@ -32,9 +37,19 @@ export const Header: React.FC<HeaderProps> = ({
   const [bellOpen, setBellOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
 
-  const dueRooms = rooms
-    .filter((r) => isRoomDueOrOverdue(r))
-    .sort((a, b) => a.schedule.nextReviewDate.localeCompare(b.schedule.nextReviewDate));
+  const dueGroups = rooms
+    .flatMap((room) =>
+      room.groups
+        .filter((g) => isGroupDueOrOverdue(g))
+        .map((group) => ({
+          room,
+          group,
+          earliestDue: getGroupEarliestDueDate(group),
+          overdue: isGroupOverdue(group),
+          daysOverdue: getGroupDaysOverdue(group),
+        }))
+    )
+    .sort((a, b) => a.earliestDue.localeCompare(b.earliestDue));
 
   const initial = (displayName.trim()[0] || 'U').toUpperCase();
 
@@ -70,7 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="search"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search rooms..."
+              placeholder="Search rooms, groups, or cards..."
               aria-label="Search rooms"
               className="w-full pl-10 pr-8 py-2 bg-white border border-slate-200/90 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 shadow-xs"
             />
@@ -89,18 +104,17 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right actions: Bell + Avatar */}
         <div className="flex items-center gap-3 ml-auto">
-          {/* Bell dropdown */}
           <div className="relative" ref={bellRef}>
             <button
               type="button"
               onClick={() => setBellOpen((prev) => !prev)}
-              aria-label={`Notifications (${dueRooms.length} due rooms)`}
+              aria-label={`Notifications (${dueGroups.length} due groups)`}
               className="relative p-2 rounded-full bg-white border border-slate-200/80 text-slate-600 hover:text-[#111c33] hover:bg-slate-50 transition-colors cursor-pointer"
             >
               <Bell className="w-5 h-5" />
-              {dueRooms.length > 0 && (
+              {dueGroups.length > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ef4444] text-white text-[10px] font-bold flex items-center justify-center">
-                  {dueRooms.length}
+                  {dueGroups.length}
                 </span>
               )}
             </button>
@@ -108,59 +122,60 @@ export const Header: React.FC<HeaderProps> = ({
             {bellOpen && (
               <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50">
                 <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                  <span className="font-semibold text-sm text-[#111c33]">Due Rooms</span>
+                  <span className="font-semibold text-sm text-[#111c33]">Due Groups</span>
                   <span className="text-xs font-medium text-slate-500">
-                    {dueRooms.length} {dueRooms.length === 1 ? 'room' : 'rooms'}
+                    {dueGroups.length} {dueGroups.length === 1 ? 'group' : 'groups'}
                   </span>
                 </div>
-                {dueRooms.length === 0 ? (
+                {dueGroups.length === 0 ? (
                   <div className="p-5 text-center text-sm text-slate-500">
-                    You&apos;re all caught up! No rooms are due right now.
+                    You&apos;re all caught up! No groups are due right now.
                   </div>
                 ) : (
                   <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                    {dueRooms.map((room) => {
-                      const overdue = isRoomOverdue(room);
-                      const days = getDaysOverdue(room);
-                      return (
-                        <li
-                          key={room.id}
-                          className="px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#111c33] truncate">
-                              {room.name}
-                            </p>
-                            <span
-                              className={`inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                                overdue
-                                  ? 'bg-red-50 text-red-600'
-                                  : 'bg-blue-50 text-blue-600'
-                              }`}
-                            >
-                              {overdue ? `${days}d overdue` : 'Due today'}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBellOpen(false);
-                              onStartReview(room.id);
-                            }}
-                            className="shrink-0 px-3 py-1.5 rounded-lg bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                    {dueGroups.map(({ room, group, overdue, daysOverdue }) => (
+                      <li
+                        key={`${room.id}-${group.id}`}
+                        className="px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50"
+                      >
+                        <div className="min-w-0">
+                          <p
+                            dir="auto"
+                            className="text-sm font-semibold text-[#111c33] truncate"
                           >
-                            Review
-                          </button>
-                        </li>
-                      );
-                    })}
+                            {group.title}
+                          </p>
+                          <p dir="auto" className="text-[11px] text-slate-400 truncate">
+                            {room.name}
+                          </p>
+                          <span
+                            className={`inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                              overdue
+                                ? 'bg-red-50 text-red-600'
+                                : 'bg-blue-50 text-blue-600'
+                            }`}
+                          >
+                            {overdue ? `${daysOverdue}d overdue` : 'Due today'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBellOpen(false);
+                            onStartReview(room.id, group.id);
+                          }}
+                          className="shrink-0 px-3 py-1.5 rounded-lg bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Review
+                        </button>
+                      </li>
+                    ))}
                   </ul>
                 )}
               </div>
             )}
           </div>
 
-          {/* Avatar */}
           <button
             type="button"
             onClick={() => onNavigate('settings')}
@@ -173,7 +188,6 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Sync Error / Offline Retry Banner */}
       {(syncState === 'error' || syncState === 'offline') && (
         <div className="px-4 sm:px-6 lg:px-8 py-2 bg-amber-50 border-t border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-900">
           <div className="flex items-center gap-2">

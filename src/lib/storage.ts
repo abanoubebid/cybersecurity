@@ -1,4 +1,5 @@
 import { ReviewHistoryEntry, Room, UserDataset, UserProfile } from '../types';
+import { migrateRoomIfNeeded } from './fsrs';
 import { getSupabaseClient, isCloudConfigured } from './supabase';
 
 const DATA_PREFIX = 'thm_sr_data_';
@@ -33,8 +34,11 @@ export function loadLocalDataset(userId: string, fallbackName: string): UserData
     const raw = localStorage.getItem(`${DATA_PREFIX}${userId}`);
     if (!raw) return emptyDataset(fallbackName);
     const parsed = JSON.parse(raw) as UserDataset;
+    const migratedRooms = Array.isArray(parsed.rooms)
+      ? parsed.rooms.map((r) => migrateRoomIfNeeded(r))
+      : [];
     return {
-      rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
+      rooms: migratedRooms,
       history: Array.isArray(parsed.history) ? parsed.history : [],
       displayName: parsed.displayName || fallbackName,
       updatedAt: parsed.updatedAt || new Date().toISOString(),
@@ -148,8 +152,8 @@ export function signOutLocal(): void {
 }
 
 /**
- * Fetches the user's dataset from Supabase cloud (when configured),
- * merging safely with any pending offline local changes.
+ * Fetches the user's dataset from Supabase cloud, migrating any legacy v1 rooms
+ * into v2 groups automatically.
  */
 export async function fetchCloudDataset(
   userId: string,
@@ -178,18 +182,41 @@ export async function fetchCloudDataset(
   if (historyRes.error) throw new Error(historyRes.error.message);
   if (settingsRes.error) throw new Error(settingsRes.error.message);
 
-  const rooms: Room[] = (roomsRes.data || []).map((row) => ({
-    id: row.id,
-    name: row.name,
-    section: row.section,
-    summary: row.summary,
-    links: Array.isArray(row.links) ? row.links : [],
-    questions: Array.isArray(row.questions) ? row.questions : [],
-    schedule: row.schedule,
-    previousVersion: row.previous_version ?? null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
+  const rooms: Room[] = (roomsRes.data || []).map((row) => {
+    const qPayload = row.questions as Record<string, unknown> | unknown[];
+    const isV2 =
+      qPayload &&
+      !Array.isArray(qPayload) &&
+      typeof qPayload === 'object' &&
+      qPayload._v === 2 &&
+      Array.isArray(qPayload.groups);
+
+    if (isV2) {
+      return migrateRoomIfNeeded({
+        id: row.id,
+        name: row.name,
+        section: row.section,
+        groups: (qPayload as { groups: unknown[] }).groups,
+        previousVersion: row.previous_version ?? null,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      });
+    }
+
+    // Legacy v1 row
+    return migrateRoomIfNeeded({
+      id: row.id,
+      name: row.name,
+      section: row.section,
+      summary: row.summary,
+      links: Array.isArray(row.links) ? row.links : [],
+      questions: Array.isArray(row.questions) ? row.questions : [],
+      schedule: row.schedule,
+      previousVersion: row.previous_version ?? null,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    });
+  });
 
   const history: ReviewHistoryEntry[] = (historyRes.data || []).map((row) => ({
     id: row.id,
@@ -197,9 +224,9 @@ export async function fetchCloudDataset(
     roomName: row.room_name,
     reviewedAt: row.reviewed_at,
     reviewedDate: row.reviewed_date,
-    totalQuestions: row.total_questions,
-    correctFirstAttempts: row.correct_first_attempts,
-    scorePercent: row.score_percent,
+    totalCards: row.total_questions,
+    retainedFirstAttempts: row.correct_first_attempts,
+    retentionPercent: row.score_percent,
   }));
 
   const displayName = settingsRes.data?.display_name || fallbackName;
@@ -216,6 +243,8 @@ export async function fetchCloudDataset(
 
 /**
  * Executes a single pending sync operation against Supabase.
+ * Encodes v2 `groups` inside the existing `questions` jsonb column so existing
+ * Supabase tables work without manual SQL changes.
  */
 export async function executeCloudOp(userId: string, op: PendingOp): Promise<void> {
   const supabase = getSupabaseClient();
@@ -229,10 +258,10 @@ export async function executeCloudOp(userId: string, op: PendingOp): Promise<voi
         user_id: userId,
         name: r.name,
         section: r.section,
-        summary: r.summary,
-        links: r.links,
-        questions: r.questions,
-        schedule: r.schedule,
+        summary: '',
+        links: [],
+        questions: { _v: 2, groups: r.groups },
+        schedule: {},
         previous_version: r.previousVersion,
         created_at: r.createdAt,
         updated_at: r.updatedAt,
@@ -257,9 +286,9 @@ export async function executeCloudOp(userId: string, op: PendingOp): Promise<voi
         room_name: h.roomName,
         reviewed_at: h.reviewedAt,
         reviewed_date: h.reviewedDate,
-        total_questions: h.totalQuestions,
-        correct_first_attempts: h.correctFirstAttempts,
-        score_percent: h.scorePercent,
+        total_questions: h.totalCards,
+        correct_first_attempts: h.retainedFirstAttempts,
+        score_percent: h.retentionPercent,
       },
       { onConflict: 'id' }
     );

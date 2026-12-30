@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import {
-  Question,
+  CardGroup,
+  CardReviewLog,
   ReviewHistoryEntry,
   Room,
   RoomSnapshot,
   Screen,
+  StudyCard,
   SyncState,
   UserDataset,
   UserProfile,
@@ -24,19 +26,14 @@ import {
   signOutLocal,
   signUpLocal,
 } from './lib/storage';
-import {
-  computeNextSchedule,
-  createInitialSchedule,
-  toLocalDateString,
-} from './lib/spacedRepetition';
-import { ParsedRoomInput } from './lib/jsonValidator';
+import { createNewFsrsCard, toLocalDateString } from './lib/fsrs';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
 import { RoomsScreen } from './components/RoomsScreen';
-import { AddRoomScreen } from './components/AddRoomScreen';
+import { AddRoomScreen, EditableRoomDraft } from './components/AddRoomScreen';
 import { ReviewOutcome, ReviewScreen } from './components/ReviewScreen';
 import { ResultsScreen } from './components/ResultsScreen';
 import { SettingsScreen } from './components/SettingsScreen';
@@ -60,9 +57,8 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [lastOutcome, setLastOutcome] = useState<ReviewOutcome | null>(null);
-  const [repeatQuestions, setRepeatQuestions] = useState<Question[] | null>(null);
-  const [missedCleared, setMissedCleared] = useState(false);
 
   const [undoToastRoomId, setUndoToastRoomId] = useState<string | null>(null);
 
@@ -73,7 +69,6 @@ export function App() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const retryTimerRef = useRef<number | null>(null);
 
-  // PWA install prompt listener
   useEffect(() => {
     const handler = (e: Event) => {
       e.preventDefault();
@@ -83,7 +78,6 @@ export function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  // Auth initialization
   useEffect(() => {
     const supabase = getSupabaseClient();
     if (!supabase || !isCloudConfigured) {
@@ -126,7 +120,6 @@ export function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // Flush pending cloud operations without losing data
   const flushPendingOps = useCallback(
     async (userId: string, opsToRun: PendingOp[]) => {
       if (!isCloudConfigured || opsToRun.length === 0) {
@@ -165,7 +158,6 @@ export function App() {
     []
   );
 
-  // Load user dataset when user changes
   useEffect(() => {
     if (!user) {
       setDataset({
@@ -203,7 +195,6 @@ export function App() {
     }
   }, [user, flushPendingOps]);
 
-  // Auto-retry when coming back online or on backoff timer
   useEffect(() => {
     if (!user) return;
     const onOnline = () => {
@@ -246,7 +237,6 @@ export function App() {
     [user, flushPendingOps]
   );
 
-  // Auth handlers
   async function handleSignIn(email: string, password: string) {
     const supabase = getSupabaseClient();
     if (!supabase || !isCloudConfigured) {
@@ -286,8 +276,7 @@ export function App() {
     setScreen('dashboard');
   }
 
-  // Room & Review actions
-  function handleSaveRoom(parsed: ParsedRoomInput, replaceExistingId: string | null) {
+  function handleSaveRoom(draft: EditableRoomDraft, replaceExistingId: string | null) {
     const now = new Date();
     const nowIso = now.toISOString();
 
@@ -297,24 +286,55 @@ export function App() {
         (prev) => ({
           ...prev,
           updatedAt: nowIso,
-          rooms: prev.rooms.map((r) => {
-            if (r.id !== replaceExistingId) return r;
+          rooms: prev.rooms.map((existing) => {
+            if (existing.id !== replaceExistingId) return existing;
+
             const snapshot: RoomSnapshot = {
-              name: r.name,
-              section: r.section,
-              summary: r.summary,
-              links: r.links,
-              questions: r.questions,
-              schedule: r.schedule,
-              updatedAt: r.updatedAt,
+              name: existing.name,
+              section: existing.section,
+              groups: existing.groups,
+              updatedAt: existing.updatedAt,
             };
+
+            // Index existing cards to preserve progress of unchanged cards
+            const cardLookup = new Map<string, StudyCard>();
+            const groupIdByTitle = new Map<string, string>();
+            for (const eg of existing.groups) {
+              groupIdByTitle.set(eg.title.trim().toLowerCase(), eg.id);
+              for (const ec of eg.cards) {
+                cardLookup.set(`${ec.type}::${ec.q.trim()}::${ec.a.trim()}`, ec);
+              }
+            }
+
+            const mergedGroups: CardGroup[] = draft.groups.map((dg) => {
+              const existingGroupId = groupIdByTitle.get(dg.title.trim().toLowerCase());
+              return {
+                id: existingGroupId || crypto.randomUUID(),
+                title: dg.title.trim(),
+                map: dg.map,
+                cards: dg.cards.map((dc) => {
+                  const key = `${dc.type}::${dc.q.trim()}::${dc.a.trim()}`;
+                  const prevCard = cardLookup.get(key);
+                  return {
+                    id: prevCard ? prevCard.id : crypto.randomUUID(),
+                    type: dc.type,
+                    q: dc.q,
+                    a: dc.a,
+                    explain: dc.explain,
+                    image: dc.image || undefined,
+                    image_query: dc.image_query || undefined,
+                    imageData: dc.imageData ?? prevCard?.imageData ?? null,
+                    fsrs: prevCard ? prevCard.fsrs : createNewFsrsCard(now),
+                  };
+                }),
+              };
+            });
+
             updatedRoom = {
-              ...r,
-              name: parsed.room,
-              section: parsed.section,
-              summary: parsed.summary,
-              links: parsed.links,
-              questions: parsed.questions,
+              ...existing,
+              name: draft.room.trim(),
+              section: draft.section.trim(),
+              groups: mergedGroups,
               previousVersion: snapshot,
               updatedAt: nowIso,
             };
@@ -331,12 +351,24 @@ export function App() {
 
     const newRoom: Room = {
       id: crypto.randomUUID(),
-      name: parsed.room,
-      section: parsed.section,
-      summary: parsed.summary,
-      links: parsed.links,
-      questions: parsed.questions,
-      schedule: createInitialSchedule(now),
+      name: draft.room.trim(),
+      section: draft.section.trim(),
+      groups: draft.groups.map((dg) => ({
+        id: crypto.randomUUID(),
+        title: dg.title.trim(),
+        map: dg.map,
+        cards: dg.cards.map((dc) => ({
+          id: crypto.randomUUID(),
+          type: dc.type,
+          q: dc.q,
+          a: dc.a,
+          explain: dc.explain,
+          image: dc.image || undefined,
+          image_query: dc.image_query || undefined,
+          imageData: dc.imageData ?? null,
+          fsrs: createNewFsrsCard(now),
+        })),
+      })),
       previousVersion: null,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -361,10 +393,7 @@ export function App() {
       ...target,
       name: prevSnap.name,
       section: prevSnap.section,
-      summary: prevSnap.summary,
-      links: prevSnap.links,
-      questions: prevSnap.questions,
-      schedule: prevSnap.schedule,
+      groups: prevSnap.groups,
       updatedAt: new Date().toISOString(),
       previousVersion: null,
     };
@@ -393,36 +422,52 @@ export function App() {
     );
   }
 
-  function handleStartReview(roomId: string) {
+  function handleStartReview(roomId: string, groupId: string) {
     setActiveRoomId(roomId);
-    setRepeatQuestions(null);
+    setActiveGroupId(groupId);
     setLastOutcome(null);
-    setMissedCleared(false);
     setScreen('review');
   }
 
-  function handleCompleteInitialReview(outcome: ReviewOutcome) {
+  function handleCompleteReview(outcome: ReviewOutcome) {
     const now = new Date();
     const nowIso = now.toISOString();
+    const reviewedDate = toLocalDateString(now);
     const target = dataset.rooms.find((r) => r.id === outcome.roomId);
     if (!target) return;
 
-    const nextSchedule = computeNextSchedule(target.schedule, outcome.scorePercent, now);
     const updatedRoom: Room = {
       ...target,
-      schedule: nextSchedule,
       updatedAt: nowIso,
+      groups: target.groups.map((g) =>
+        g.id === outcome.groupId ? { ...g, cards: outcome.updatedCards } : g
+      ),
     };
+
+    const cardLogs: CardReviewLog[] = outcome.updatedCards.map((c) => ({
+      id: crypto.randomUUID(),
+      roomId: outcome.roomId,
+      roomName: outcome.roomName,
+      groupId: outcome.groupId,
+      groupTitle: outcome.groupTitle,
+      cardId: c.id,
+      reviewedAt: nowIso,
+      reviewedDate,
+      firstAttemptRating: outcome.firstAttemptRatings[c.id],
+    }));
 
     const historyEntry: ReviewHistoryEntry = {
       id: crypto.randomUUID(),
-      roomId: target.id,
-      roomName: target.name,
+      roomId: outcome.roomId,
+      roomName: outcome.roomName,
+      groupId: outcome.groupId,
+      groupTitle: outcome.groupTitle,
       reviewedAt: nowIso,
-      reviewedDate: toLocalDateString(now),
-      totalQuestions: outcome.totalQuestions,
-      correctFirstAttempts: outcome.correctFirstAttempts,
-      scorePercent: outcome.scorePercent,
+      reviewedDate,
+      totalCards: outcome.totalCards,
+      retainedFirstAttempts: outcome.retainedFirstAttempts,
+      retentionPercent: outcome.retentionPercent,
+      cardLogs,
     };
 
     commitDatasetAndSync(
@@ -439,19 +484,6 @@ export function App() {
     );
 
     setLastOutcome(outcome);
-    setMissedCleared(false);
-    setScreen('results');
-  }
-
-  function handleStartRepeatMissed() {
-    if (!lastOutcome || lastOutcome.missedQuestions.length === 0) return;
-    setRepeatQuestions(lastOutcome.missedQuestions);
-    setScreen('review');
-  }
-
-  function handleCompleteRepeat() {
-    setRepeatQuestions(null);
-    setMissedCleared(true);
     setScreen('results');
   }
 
@@ -488,6 +520,8 @@ export function App() {
   }
 
   const activeRoom = dataset.rooms.find((r) => r.id === activeRoomId) || null;
+  const activeGroup =
+    activeRoom?.groups.find((g) => g.id === activeGroupId) || null;
 
   return (
     <div className="min-h-screen flex bg-[#f4f7fb] text-[#111c33]">
@@ -511,7 +545,7 @@ export function App() {
           {undoToastRoomId && (
             <div className="mb-5 rounded-2xl bg-[#111c33] text-white px-4 py-3 flex items-center justify-between gap-3 shadow-md">
               <span className="text-sm font-medium">
-                Room replaced. Previous version saved automatically.
+                Room replaced. Unchanged card progress preserved &amp; previous version saved.
               </span>
               <button
                 type="button"
@@ -556,27 +590,21 @@ export function App() {
             />
           )}
 
-          {screen === 'review' && activeRoom && (
+          {screen === 'review' && activeRoom && activeGroup && (
             <ReviewScreen
-              key={`${activeRoom.id}-${repeatQuestions ? 'repeat' : 'initial'}`}
+              key={`${activeRoom.id}-${activeGroup.id}`}
               room={activeRoom}
-              repeatQuestions={repeatQuestions}
-              onCompleteInitial={handleCompleteInitialReview}
-              onCompleteRepeat={handleCompleteRepeat}
-              onBack={() => {
-                setRepeatQuestions(null);
-                setScreen('dashboard');
-              }}
+              group={activeGroup}
+              onComplete={handleCompleteReview}
+              onBack={() => setScreen('dashboard')}
             />
           )}
 
-          {screen === 'results' && lastOutcome && activeRoom && (
+          {screen === 'results' && lastOutcome && (
             <ResultsScreen
               outcome={lastOutcome}
-              roomName={activeRoom.name}
-              missedCleared={missedCleared}
-              onRepeatMissed={handleStartRepeatMissed}
               onBackToDashboard={() => setScreen('dashboard')}
+              onBrowseRooms={() => setScreen('rooms')}
             />
           )}
 

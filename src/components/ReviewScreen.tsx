@@ -1,212 +1,405 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
-  Check,
+  CheckCircle2,
   Eye,
-  Link2,
+  GitBranch,
+  HelpCircle,
   Play,
   RotateCcw,
-  X,
+  Terminal,
+  XCircle,
+  ZoomIn,
 } from 'lucide-react';
-import { Question, Room } from '../types';
+import { Grade, Rating } from 'ts-fsrs';
+import { CardGroup, CardImage, Room, StudyCard } from '../types';
+import { getRatingPreviews, scheduleCardWithRating } from '../lib/fsrs';
+import { ImageZoomModal } from './ImageZoomModal';
 
 export interface ReviewOutcome {
   roomId: string;
-  totalQuestions: number;
-  correctFirstAttempts: number;
-  scorePercent: number;
-  missedQuestions: Question[];
+  roomName: string;
+  groupId: string;
+  groupTitle: string;
+  totalCards: number;
+  retainedFirstAttempts: number;
+  retentionPercent: number;
+  updatedCards: StudyCard[];
+  firstAttemptRatings: Record<string, Grade>;
 }
 
 interface ReviewScreenProps {
   room: Room;
-  /** When repeating missed questions after initial results */
-  repeatQuestions?: Question[] | null;
-  onCompleteInitial: (outcome: ReviewOutcome) => void;
-  onCompleteRepeat: () => void;
+  group: CardGroup;
+  onComplete: (outcome: ReviewOutcome) => void;
   onBack: () => void;
+}
+
+type ReviewPhase = 'map' | 'cards' | 'recall-map';
+
+function renderClozeText(text: string, revealed: boolean): React.ReactNode {
+  const parts = text.split(/(\{\{(?:c\d+::)?[^}]+\}\})/g);
+  return parts.map((part, idx) => {
+    const match = part.match(/^\{\{(?:c\d+::)?([^}]+)\}\}$/);
+    if (!match) return <span key={idx}>{part}</span>;
+    const inner = match[1];
+    if (!revealed) {
+      return (
+        <span
+          key={idx}
+          className="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-blue-100 text-blue-800 font-mono text-sm font-bold"
+        >
+          [ ... ]
+        </span>
+      );
+    }
+    return (
+      <span
+        key={idx}
+        className="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold"
+      >
+        {inner}
+      </span>
+    );
+  });
 }
 
 export const ReviewScreen: React.FC<ReviewScreenProps> = ({
   room,
-  repeatQuestions = null,
-  onCompleteInitial,
-  onCompleteRepeat,
+  group,
+  onComplete,
   onBack,
 }) => {
-  const isRepeatMode = Boolean(repeatQuestions && repeatQuestions.length > 0);
-  const [showBriefing, setShowBriefing] = useState(!isRepeatMode);
-  const [queue, setQueue] = useState<Question[]>(
-    isRepeatMode ? [...(repeatQuestions || [])] : [...room.questions]
-  );
+  const [phase, setPhase] = useState<ReviewPhase>('map');
+  const [queue, setQueue] = useState<StudyCard[]>(() => [...group.cards]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answerVisible, setAnswerVisible] = useState(false);
-  const [correctCount, setCorrectCount] = useState(0);
-  const [missedList, setMissedList] = useState<Question[]>([]);
+  const [typedCommand, setTypedCommand] = useState('');
 
-  const totalCount = queue.length;
-  const currentQuestion = queue[currentIndex];
+  // Latest FSRS-updated card state by card.id
+  const [updatedById, setUpdatedById] = useState<Record<string, StudyCard>>(() => {
+    const map: Record<string, StudyCard> = {};
+    for (const c of group.cards) map[c.id] = c;
+    return map;
+  });
+
+  // First-attempt rating per card.id (1=Again, 2=Hard, 3=Good, 4=Easy)
+  const [firstRatings, setFirstRatings] = useState<Record<string, Grade>>({});
+
+  // Connection map recall state
+  const [userMapRecall, setUserMapRecall] = useState('');
+  const [showMapComparison, setShowMapComparison] = useState(false);
+  const [zoomImage, setZoomImage] = useState<CardImage | null>(null);
+
+  const activeCard = queue[currentIndex]
+    ? updatedById[queue[currentIndex].id] || queue[currentIndex]
+    : null;
+
+  const isRepeatTurn = Boolean(activeCard && firstRatings[activeCard.id] !== undefined);
+
+  const ratingPreviews = useMemo(() => {
+    if (!activeCard) return [];
+    return getRatingPreviews(activeCard.fsrs, new Date());
+  }, [activeCard]);
+
   const progressPct =
-    showBriefing || totalCount === 0
-      ? 0
-      : Math.round(((currentIndex + (answerVisible ? 0.5 : 0)) / totalCount) * 100);
+    phase === 'map'
+      ? 5
+      : phase === 'recall-map'
+        ? 95
+        : queue.length === 0
+          ? 100
+          : Math.round(((currentIndex + (answerVisible ? 0.5 : 0)) / queue.length) * 90);
 
-  function handleMark(isCorrect: boolean) {
-    if (!answerVisible || !currentQuestion) return;
+  function handleRate(grade: Grade) {
+    if (!answerVisible || !activeCard) return;
 
-    if (isRepeatMode) {
-      if (isCorrect) {
-        if (currentIndex + 1 >= queue.length) {
-          onCompleteRepeat();
-          return;
-        }
-        setCurrentIndex((prev) => prev + 1);
-        setAnswerVisible(false);
-      } else {
-        // Repeat until correct: push missed question to the end of the queue
-        const nextQueue = [...queue, currentQuestion];
-        setQueue(nextQueue);
-        setCurrentIndex((prev) => prev + 1);
-        setAnswerVisible(false);
-      }
+    const now = new Date();
+    const nextFsrs = scheduleCardWithRating(activeCard.fsrs, grade, now);
+    const updatedCard: StudyCard = {
+      ...activeCard,
+      fsrs: nextFsrs,
+    };
+
+    const nextUpdatedById = {
+      ...updatedById,
+      [activeCard.id]: updatedCard,
+    };
+    setUpdatedById(nextUpdatedById);
+
+    const nextFirstRatings =
+      firstRatings[activeCard.id] === undefined
+        ? { ...firstRatings, [activeCard.id]: grade }
+        : firstRatings;
+    setFirstRatings(nextFirstRatings);
+
+    // Repeat Again cards until recalled
+    if (grade === Rating.Again) {
+      setQueue((prev) => [...prev, updatedCard]);
+      setCurrentIndex((prev) => prev + 1);
+      setAnswerVisible(false);
+      setTypedCommand('');
       return;
     }
 
-    // Initial scored round (questions in original order)
-    const nextCorrectCount = isCorrect ? correctCount + 1 : correctCount;
-    const nextMissed = isCorrect ? missedList : [...missedList, currentQuestion];
-
-    if (currentIndex + 1 >= totalCount) {
-      const scorePercent =
-        totalCount > 0 ? Math.round((nextCorrectCount / totalCount) * 100) : 0;
-      onCompleteInitial({
-        roomId: room.id,
-        totalQuestions: totalCount,
-        correctFirstAttempts: nextCorrectCount,
-        scorePercent,
-        missedQuestions: nextMissed,
-      });
+    if (currentIndex + 1 >= queue.length) {
+      setPhase('recall-map');
       return;
     }
 
-    setCorrectCount(nextCorrectCount);
-    setMissedList(nextMissed);
     setCurrentIndex((prev) => prev + 1);
     setAnswerVisible(false);
+    setTypedCommand('');
   }
+
+  function handleFinishGroup() {
+    const finalCards = group.cards.map((c) => updatedById[c.id] || c);
+    const totalCards = finalCards.length;
+    const retainedFirstAttempts = finalCards.filter(
+      (c) => firstRatings[c.id] !== undefined && firstRatings[c.id] !== Rating.Again
+    ).length;
+    const retentionPercent =
+      totalCards > 0 ? Math.round((retainedFirstAttempts / totalCards) * 100) : 100;
+
+    onComplete({
+      roomId: room.id,
+      roomName: room.name,
+      groupId: group.id,
+      groupTitle: group.title,
+      totalCards,
+      retainedFirstAttempts,
+      retentionPercent,
+      updatedCards: finalCards,
+      firstAttemptRatings: firstRatings,
+    });
+  }
+
+  const commandExactMatch =
+    activeCard?.type === 'type' && typedCommand === activeCard.a;
+
+  const canShowImage = Boolean(
+    activeCard?.imageData &&
+      (!activeCard.imageData.revealAfterAnswer || answerVisible)
+  );
+
+  const buttonStyles: Record<Grade, string> = {
+    [Rating.Again]: 'bg-[#ef4444] hover:bg-red-600 text-white',
+    [Rating.Hard]: 'bg-[#f97316] hover:bg-orange-600 text-white',
+    [Rating.Good]: 'bg-[#22c55e] hover:bg-emerald-600 text-white',
+    [Rating.Easy]: 'bg-[#2563eb] hover:bg-blue-700 text-white',
+  };
 
   return (
     <div className="max-w-2xl mx-auto">
       <div className="bg-white rounded-3xl shadow-lg border border-slate-200/80 overflow-hidden">
         {/* Dark Navy Top Bar */}
         <div className="bg-[#111c33] text-white px-5 pt-4 pb-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-300 hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-300 hover:text-white cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
             </button>
 
-            <div className="text-sm font-semibold tracking-tight">
-              {showBriefing
-                ? room.name
-                : isRepeatMode
-                  ? `Repeat Missed (${currentIndex + 1} of ${totalCount})`
-                  : `Question ${currentIndex + 1} of ${totalCount}`}
+            <div dir="auto" className="text-sm font-semibold tracking-tight truncate text-center">
+              {phase === 'map'
+                ? group.title
+                : phase === 'recall-map'
+                  ? 'Connection Map Recall'
+                  : `Card ${currentIndex + 1} of ${queue.length}`}
             </div>
 
-            <div className="w-12 text-right text-xs text-blue-300 font-semibold">
-              {isRepeatMode ? (
-                <span className="inline-flex items-center gap-1">
+            <div className="w-16 text-right text-xs text-blue-300 font-semibold shrink-0">
+              {phase === 'cards' && isRepeatTurn && (
+                <span className="inline-flex items-center gap-1 text-amber-300">
                   <RotateCcw className="w-3 h-3" />
-                  Drill
+                  Again
                 </span>
-              ) : null}
+              )}
             </div>
           </div>
 
           {/* Progress Bar */}
           <div className="w-full h-2 bg-white/15 rounded-full overflow-hidden">
             <div
-              style={{ width: `${Math.max(showBriefing ? 0 : 8, progressPct)}%` }}
+              style={{ width: `${progressPct}%` }}
               className="h-full bg-[#3b82f6] rounded-full transition-all duration-300"
             />
           </div>
         </div>
 
-        {/* Body */}
-        {showBriefing ? (
+        {/* PHASE 1: Connection Map */}
+        {phase === 'map' && (
           <div className="p-6 sm:p-8 space-y-6">
             <div>
-              <span className="inline-block text-xs font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
-                {room.section}
+              <span
+                dir="auto"
+                className="inline-block text-xs font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full"
+              >
+                {room.section} • {room.name}
               </span>
-              <h2 className="text-2xl font-extrabold text-[#111c33] mt-3">{room.name}</h2>
+              <h2 dir="auto" className="text-2xl font-extrabold text-[#111c33] mt-3">
+                {group.title}
+              </h2>
               <p className="text-xs text-slate-500 mt-1">
-                Read the summary and concept links first. They will be hidden during active recall.
+                Study the connection map first. It will be hidden during active recall.
               </p>
             </div>
 
-            {/* Summary */}
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                <BookOpen className="w-4 h-4 text-[#2563eb]" />
-                <span>Summary</span>
+            <div className="rounded-2xl bg-blue-50/60 border border-blue-100 p-5 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
+                <GitBranch className="w-4 h-4" />
+                <span>Connection Map</span>
               </div>
-              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                {room.summary}
+              <p
+                dir="auto"
+                className="text-sm sm:text-base text-slate-800 leading-relaxed whitespace-pre-line"
+              >
+                {group.map || 'No connection map provided for this group.'}
               </p>
             </div>
-
-            {/* Links */}
-            {room.links.length > 0 && (
-              <div className="rounded-2xl bg-blue-50/60 border border-blue-100 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
-                  <Link2 className="w-4 h-4" />
-                  <span>How Ideas Connect</span>
-                </div>
-                <ul className="space-y-1.5 text-sm text-slate-700">
-                  {room.links.map((link, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <span className="text-blue-500 font-bold mt-0.5">•</span>
-                      <span className="leading-relaxed">{link}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
 
             <button
               type="button"
-              onClick={() => setShowBriefing(false)}
-              className="w-full py-3.5 rounded-2xl bg-[#2563eb] hover:bg-blue-700 text-white font-semibold text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+              disabled={group.cards.length === 0}
+              onClick={() => setPhase('cards')}
+              className="w-full py-3.5 rounded-2xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>Start Questions ({room.questions.length})</span>
+              <span>Start Cards ({group.cards.length})</span>
               <Play className="w-4 h-4 fill-current" />
             </button>
           </div>
-        ) : (
-          <div className="p-6 sm:p-8 space-y-6">
+        )}
+
+        {/* PHASE 2: Active Recall Cards */}
+        {phase === 'cards' && activeCard && (
+          <div className="p-6 sm:p-8 space-y-5">
+            {/* Card Type Badge */}
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                {activeCard.type === 'type' ? (
+                  <Terminal className="w-3.5 h-3.5 text-blue-600" />
+                ) : (
+                  <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
+                )}
+                {activeCard.type}
+              </span>
+              <span dir="auto" className="text-xs text-slate-400 font-medium">
+                {group.title}
+              </span>
+            </div>
+
             {/* Question */}
-            <div className="min-h-[96px] flex items-center justify-center text-center px-2">
-              <h2 className="text-lg sm:text-xl font-bold text-[#111c33] leading-snug">
-                {currentQuestion?.q}
+            <div className="min-h-[84px] flex items-center justify-center text-center px-2">
+              <h2
+                dir="auto"
+                className="text-lg sm:text-xl font-bold text-[#111c33] leading-snug whitespace-pre-line"
+              >
+                {activeCard.type === 'cloze'
+                  ? renderClozeText(activeCard.q, answerVisible)
+                  : activeCard.q}
               </h2>
             </div>
 
-            {/* Revealed Answer Box */}
-            {answerVisible && currentQuestion && (
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 px-5 py-4 text-center">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                  Answer
-                </div>
-                <p className="text-sm sm:text-base font-semibold text-[#111c33] whitespace-pre-line">
-                  {currentQuestion.a}
+            {/* Card Image (when visible) */}
+            {canShowImage && activeCard.imageData && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setZoomImage(activeCard.imageData || null)}
+                  className="relative group block mx-auto cursor-pointer"
+                  title="Click to zoom"
+                >
+                  <img
+                    src={activeCard.imageData.url}
+                    alt={activeCard.imageData.name || 'Card visual'}
+                    className="max-h-56 rounded-xl object-contain mx-auto"
+                  />
+                  <span className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-semibold inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                    <ZoomIn className="w-3.5 h-3.5" />
+                    Zoom
+                  </span>
+                </button>
+                <p className="text-[11px] text-center text-slate-500">
+                  {activeCard.imageData.source} • {activeCard.imageData.license}
+                  {activeCard.imageData.author ? ` • ${activeCard.imageData.author}` : ''}
                 </p>
+              </div>
+            )}
+
+            {/* Type-Command Input */}
+            {activeCard.type === 'type' && (
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-500">
+                  Type Command (case-sensitive):
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={typedCommand}
+                  onChange={(e) => setTypedCommand(e.target.value)}
+                  disabled={answerVisible}
+                  placeholder="Enter exact command..."
+                  className="w-full px-4 py-3 rounded-xl bg-[#111c33] text-emerald-300 font-mono text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            )}
+
+            {/* Revealed Answer & Explanation */}
+            {answerVisible && (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 px-5 py-4 space-y-3">
+                {activeCard.type === 'type' && (
+                  <div
+                    className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full ${
+                      commandExactMatch
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-red-100 text-red-700'
+                    }`}
+                  >
+                    {commandExactMatch ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Exact Match
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="w-3.5 h-3.5" />
+                        Mismatch (you can still override below)
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                    Answer
+                  </div>
+                  <p
+                    dir={activeCard.type === 'type' ? 'ltr' : 'auto'}
+                    className={`text-sm sm:text-base font-semibold text-[#111c33] whitespace-pre-line ${
+                      activeCard.type === 'type' ? 'font-mono bg-white p-2.5 rounded-xl border border-slate-200' : ''
+                    }`}
+                  >
+                    {activeCard.a}
+                  </p>
+                </div>
+
+                {activeCard.explain && (
+                  <div className="pt-2 border-t border-slate-200/80">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                      Explanation
+                    </div>
+                    <p dir="auto" className="text-xs sm:text-sm text-slate-600 whitespace-pre-line">
+                      {activeCard.explain}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
@@ -222,34 +415,101 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
               }`}
             >
               <Eye className="w-4 h-4" />
-              <span>{answerVisible ? 'Answer Shown' : 'Show Answer'}</span>
+              <span>
+                {answerVisible
+                  ? 'Answer Shown'
+                  : activeCard.type === 'type'
+                    ? 'Check & Show Answer'
+                    : 'Show Answer'}
+              </span>
             </button>
 
-            {/* Correct / Incorrect Buttons (disabled until answer is shown) */}
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={!answerVisible}
-                onClick={() => handleMark(true)}
-                className="py-3.5 rounded-2xl bg-[#22c55e] hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
-              >
-                <Check className="w-4 h-4 stroke-[2.5]" />
-                <span>Correct</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!answerVisible}
-                onClick={() => handleMark(false)}
-                className="py-3.5 rounded-2xl bg-[#ef4444] hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
-              >
-                <X className="w-4 h-4 stroke-[2.5]" />
-                <span>Incorrect</span>
-              </button>
+            {/* FSRS 4 Rating Buttons */}
+            <div className="grid grid-cols-4 gap-2 sm:gap-3">
+              {ratingPreviews.map(({ grade, label, intervalLabel }) => (
+                <button
+                  key={grade}
+                  type="button"
+                  disabled={!answerVisible}
+                  onClick={() => handleRate(grade)}
+                  className={`py-3 px-2 rounded-2xl font-semibold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs transition-all cursor-pointer ${buttonStyles[grade]}`}
+                >
+                  <span>{label}</span>
+                  <span className="text-[11px] opacity-90 font-normal">
+                    {intervalLabel}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
         )}
+
+        {/* PHASE 3: Explain Connection Map from Memory */}
+        {phase === 'recall-map' && (
+          <div className="p-6 sm:p-8 space-y-5">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full">
+                <GitBranch className="w-3.5 h-3.5" />
+                Final Step
+              </span>
+              <h2 className="text-xl font-extrabold text-[#111c33] mt-3">
+                Explain How Ideas Connect
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Write from memory how the concepts in <strong dir="auto">{group.title}</strong> connect, then compare with the group map.
+              </p>
+            </div>
+
+            <textarea
+              dir="auto"
+              rows={4}
+              value={userMapRecall}
+              onChange={(e) => setUserMapRecall(e.target.value)}
+              placeholder="Explain the connections from memory..."
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm text-[#111c33] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+            />
+
+            {!showMapComparison ? (
+              <button
+                type="button"
+                onClick={() => setShowMapComparison(true)}
+                className="w-full py-3.5 rounded-2xl bg-[#dbeafe] hover:bg-blue-200 text-[#1d4ed8] font-semibold text-sm cursor-pointer"
+              >
+                Compare with Map
+              </button>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Your Recall
+                  </div>
+                  <p dir="auto" className="text-xs sm:text-sm text-slate-700 whitespace-pre-line">
+                    {userMapRecall.trim() || '(Nothing typed)'}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-blue-50/70 border border-blue-200 p-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-1.5">
+                    Original Map
+                  </div>
+                  <p dir="auto" className="text-xs sm:text-sm text-slate-800 whitespace-pre-line">
+                    {group.map || 'No connection map provided.'}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleFinishGroup}
+              className="w-full py-3.5 rounded-2xl bg-[#2563eb] hover:bg-blue-700 text-white font-semibold text-sm shadow-md cursor-pointer"
+            >
+              Finish Session
+            </button>
+          </div>
+        )}
       </div>
+
+      <ImageZoomModal image={zoomImage} onClose={() => setZoomImage(null)} />
     </div>
   );
 };
