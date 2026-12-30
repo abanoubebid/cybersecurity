@@ -19,6 +19,8 @@ import {
   isGroupDueToday,
   isGroupOverdue,
 } from '../lib/fsrs';
+import { getBidiInputProps } from '../lib/bidi';
+import { BidiText } from './BidiText';
 
 interface RoomsScreenProps {
   rooms: Room[];
@@ -94,6 +96,7 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="search"
+          {...getBidiInputProps(searchQuery)}
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search rooms, groups, or cards..."
@@ -122,7 +125,7 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
             <div key={sectionName} className="space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
                 <FolderOpen className="w-4 h-4 text-[#2563eb]" />
-                <span dir="auto">{sectionName}</span>
+                <BidiText text={sectionName} as="span" />
                 <span className="text-slate-400">({sectionRooms.length})</span>
               </div>
 
@@ -152,8 +155,8 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                             <ChevronDown className="w-5 h-5 text-slate-400" />
                           )}
                           <div>
-                            <h3 dir="auto" className="text-lg font-bold text-[#111c33]">
-                              {room.name}
+                            <h3 className="text-lg font-bold text-[#111c33]">
+                              <BidiText text={room.name} as="span" />
                             </h3>
                             <p className="text-xs text-slate-400">
                               {room.groups.length}{' '}
@@ -226,12 +229,11 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                               >
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span
-                                      dir="auto"
+                                    <BidiText
+                                      text={group.title}
+                                      as="span"
                                       className="font-semibold text-sm text-[#111c33] truncate"
-                                    >
-                                      {group.title}
-                                    </span>
+                                    />
                                     <span
                                       className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                                         overdue

@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, Home, Trophy } from 'lucide-react';
 import { ReviewOutcome } from './ReviewScreen';
+import { BidiText } from './BidiText';
 
 interface ResultsScreenProps {
   outcome: ReviewOutcome;
@@ -37,9 +38,10 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
 
         <div className="relative z-10 space-y-1">
           <h1 className="text-2xl font-extrabold tracking-tight">Group Complete!</h1>
-          <p dir="auto" className="text-sm text-slate-300">
-            {outcome.roomName} — {outcome.groupTitle}
-          </p>
+          <BidiText
+            text={`${outcome.roomName} — ${outcome.groupTitle}`}
+            className="text-sm text-slate-300"
+          />
         </div>
 
         {/* Circular Progress Ring + Retention */}

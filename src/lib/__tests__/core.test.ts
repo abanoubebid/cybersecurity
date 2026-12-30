@@ -12,6 +12,7 @@ import {
   toLocalDateString,
 } from '../fsrs';
 import { computeDashboardStats } from '../stats';
+import { getBidiInputProps, getTextDir, hasArabic, splitMixedLine } from '../bidi';
 import { ReviewHistoryEntry, Room } from '../../types';
 
 describe('validateRoomJson (v2 groups format)', () => {
@@ -212,5 +213,40 @@ describe('computeDashboardStats', () => {
     expect(stats.retentionPercent).toBe(75);
     expect(stats.weakCards).toHaveLength(1);
     expect(stats.weakCards[0].card.id).toBe('c1');
+  });
+});
+
+describe('bidi Arabic/English direction & <bdi> isolation', () => {
+  it('detects Arabic anywhere in a line and sets rtl + text-align right', () => {
+    const shodanLine =
+      'Shodan يفحص الأجهزة المتصلة بالإنترنت ← يسجل الخدمة والبورتات والمالك والمكان ← تعرف الأجهزة المعرضة للثغرات';
+    expect(hasArabic(shodanLine)).toBe(true);
+    expect(getTextDir(shodanLine)).toBe('rtl');
+    expect(getBidiInputProps(shodanLine)).toEqual({
+      dir: 'rtl',
+      style: { textAlign: 'right' },
+    });
+
+    const englishOnly = 'nmap -sV 10.10.10.5';
+    expect(hasArabic(englishOnly)).toBe(false);
+    expect(getTextDir(englishOnly)).toBe('ltr');
+    expect(getBidiInputProps(englishOnly)).toEqual({
+      dir: 'ltr',
+      style: { textAlign: 'left' },
+    });
+  });
+
+  it('isolates English terms and commands inside Arabic lines', () => {
+    const shodanLine =
+      'Shodan يفحص الأجهزة المتصلة بالإنترنت ← يسجل الخدمة والبورتات والمالك والمكان ← تعرف الأجهزة المعرضة للثغرات';
+    const shodanSegs = splitMixedLine(shodanLine);
+    expect(shodanSegs[0]).toEqual({ text: 'Shodan', isLtrRun: true });
+    expect(shodanSegs[1].text).toContain('يفحص الأجهزة');
+    expect(shodanSegs[1].text).toContain('←');
+
+    const cmdLine = 'استخدم nmap -sV على port:21 مع org:"Amazon.com"';
+    const cmdSegs = splitMixedLine(cmdLine);
+    const ltrTokens = cmdSegs.filter((s) => s.isLtrRun).map((s) => s.text);
+    expect(ltrTokens).toEqual(['nmap -sV', 'port:21', 'org:"Amazon.com"']);
   });
 });

@@ -22,6 +22,8 @@ import {
   getGroupDaysOverdue,
   getGroupLastReviewedAt,
 } from '../lib/fsrs';
+import { getBidiInputProps } from '../lib/bidi';
+import { BidiText } from './BidiText';
 
 interface DashboardProps {
   displayName: string;
@@ -91,6 +93,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="search"
+          {...getBidiInputProps(searchQuery)}
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search rooms, groups, or cards..."
@@ -284,9 +287,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </div>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span dir="auto" className="font-semibold text-sm text-[#111c33] truncate">
-                            {item.group.title}
-                          </span>
+                          <BidiText
+                            text={item.group.title}
+                            as="span"
+                            className="font-semibold text-sm text-[#111c33] truncate"
+                          />
                           <span
                             className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                               item.isOverdue
@@ -297,8 +302,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             {item.isOverdue ? `${daysOverdue}d overdue` : 'due today'}
                           </span>
                         </div>
-                        <div dir="auto" className="text-xs text-slate-400 mt-0.5 truncate">
-                          {item.roomName} • {item.group.cards.length} cards • Last:{' '}
+                        <div className="text-xs text-slate-400 mt-0.5 truncate">
+                          <BidiText text={item.roomName} as="span" /> • {item.group.cards.length} cards • Last:{' '}
                           {formatDisplayDate(lastReviewed)}
                         </div>
                       </div>
@@ -423,12 +428,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 className="rounded-xl border border-slate-200/80 p-3.5 flex items-center justify-between gap-3 bg-slate-50/50"
               >
                 <div className="min-w-0">
-                  <p dir="auto" className="text-sm font-semibold text-[#111c33] truncate">
-                    {item.card.q}
-                  </p>
-                  <p dir="auto" className="text-xs text-slate-500 mt-0.5 truncate">
-                    {item.roomName} • {item.groupTitle}
-                  </p>
+                  <BidiText
+                    text={item.card.q}
+                    className="text-sm font-semibold text-[#111c33] truncate"
+                  />
+                  <div className="text-xs text-slate-500 mt-0.5 truncate">
+                    <BidiText text={`${item.roomName} • ${item.groupTitle}`} as="span" />
+                  </div>
                   <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">
                     {item.card.fsrs.lapses} {item.card.fsrs.lapses === 1 ? 'lapse' : 'lapses'}
                   </span>

@@ -22,6 +22,8 @@ import {
   validateRoomJson,
 } from '../lib/jsonValidator';
 import { compressUploadedImage, searchFreeImages } from '../lib/images';
+import { getBidiInputProps } from '../lib/bidi';
+import { BidiText } from './BidiText';
 import { ImageZoomModal } from './ImageZoomModal';
 
 export interface EditableCard extends ParsedCardInput {
@@ -400,7 +402,7 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
                 </label>
                 <input
                   type="text"
-                  dir="auto"
+                  {...getBidiInputProps(draft.room)}
                   value={draft.room}
                   onChange={(e) => setDraft({ ...draft, room: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-[#111c33]"
@@ -412,7 +414,7 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
                 </label>
                 <input
                   type="text"
-                  dir="auto"
+                  {...getBidiInputProps(draft.section)}
                   value={draft.section}
                   onChange={(e) => setDraft({ ...draft, section: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-[#111c33]"
@@ -434,7 +436,7 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
                       </label>
                       <input
                         type="text"
-                        dir="auto"
+                        {...getBidiInputProps(group.title)}
                         value={group.title}
                         onChange={(e) => updateGroup(gIdx, { title: e.target.value })}
                         className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-[#111c33]"
@@ -447,12 +449,20 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
                       Connection Map
                     </label>
                     <textarea
-                      dir="auto"
+                      {...getBidiInputProps(group.map)}
                       rows={2}
                       value={group.map}
                       onChange={(e) => updateGroup(gIdx, { map: e.target.value })}
                       className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-700"
                     />
+                    {group.map.trim() && (
+                      <div className="mt-1.5 px-3 py-2 rounded-xl bg-blue-50/70 border border-blue-100">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600 mb-0.5">
+                          Preview
+                        </div>
+                        <BidiText text={group.map} className="text-xs text-slate-800" />
+                      </div>
+                    )}
                   </div>
 
                   {/* Cards inside Group */}
@@ -493,7 +503,7 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
                                 Question (q)
                               </label>
                               <textarea
-                                dir="auto"
+                                {...getBidiInputProps(card.q)}
                                 rows={2}
                                 value={card.q}
                                 onChange={(e) =>
@@ -507,7 +517,9 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
                                 Answer (a)
                               </label>
                               <textarea
-                                dir={card.type === 'type' ? 'ltr' : 'auto'}
+                                {...(card.type === 'type'
+                                  ? { dir: 'ltr' as const, style: { textAlign: 'left' as const } }
+                                  : getBidiInputProps(card.a))}
                                 rows={2}
                                 value={card.a}
                                 onChange={(e) =>
@@ -526,7 +538,7 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
                             </label>
                             <input
                               type="text"
-                              dir="auto"
+                              {...getBidiInputProps(card.explain)}
                               value={card.explain}
                               onChange={(e) =>
                                 updateCard(gIdx, cIdx, { explain: e.target.value })

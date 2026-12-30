@@ -7,6 +7,8 @@ import {
   isGroupDueOrOverdue,
   isGroupOverdue,
 } from '../lib/fsrs';
+import { getBidiInputProps } from '../lib/bidi';
+import { BidiText } from './BidiText';
 import { Logo } from './Logo';
 
 interface HeaderProps {
@@ -83,6 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
+              {...getBidiInputProps(searchQuery)}
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search rooms, groups, or cards..."
@@ -139,15 +142,14 @@ export const Header: React.FC<HeaderProps> = ({
                         className="px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50"
                       >
                         <div className="min-w-0">
-                          <p
-                            dir="auto"
+                          <BidiText
+                            text={group.title}
                             className="text-sm font-semibold text-[#111c33] truncate"
-                          >
-                            {group.title}
-                          </p>
-                          <p dir="auto" className="text-[11px] text-slate-400 truncate">
-                            {room.name}
-                          </p>
+                          />
+                          <BidiText
+                            text={room.name}
+                            className="text-[11px] text-slate-400 truncate"
+                          />
                           <span
                             className={`inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                               overdue

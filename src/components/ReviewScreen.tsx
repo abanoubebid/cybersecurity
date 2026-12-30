@@ -14,6 +14,8 @@ import {
 import { Grade, Rating } from 'ts-fsrs';
 import { CardGroup, CardImage, Room, StudyCard } from '../types';
 import { getRatingPreviews, scheduleCardWithRating } from '../lib/fsrs';
+import { getBidiInputProps, hasArabic, splitMixedLine } from '../lib/bidi';
+import { BidiText } from './BidiText';
 import { ImageZoomModal } from './ImageZoomModal';
 
 export interface ReviewOutcome {
@@ -37,16 +39,32 @@ interface ReviewScreenProps {
 
 type ReviewPhase = 'map' | 'cards' | 'recall-map';
 
-function renderClozeText(text: string, revealed: boolean): React.ReactNode {
+function renderClozeSegment(text: string, revealed: boolean): React.ReactNode {
   const parts = text.split(/(\{\{(?:c\d+::)?[^}]+\}\})/g);
   return parts.map((part, idx) => {
     const match = part.match(/^\{\{(?:c\d+::)?([^}]+)\}\}$/);
-    if (!match) return <span key={idx}>{part}</span>;
+    if (!match) {
+      const segs = splitMixedLine(part);
+      return (
+        <React.Fragment key={idx}>
+          {segs.map((s, sIdx) =>
+            s.isLtrRun ? (
+              <bdi key={sIdx} dir="ltr">
+                {s.text}
+              </bdi>
+            ) : (
+              <React.Fragment key={sIdx}>{s.text}</React.Fragment>
+            )
+          )}
+        </React.Fragment>
+      );
+    }
     const inner = match[1];
     if (!revealed) {
       return (
         <span
           key={idx}
+          dir="ltr"
           className="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-blue-100 text-blue-800 font-mono text-sm font-bold"
         >
           [ ... ]
@@ -54,11 +72,29 @@ function renderClozeText(text: string, revealed: boolean): React.ReactNode {
       );
     }
     return (
-      <span
+      <bdi
         key={idx}
+        dir={hasArabic(inner) ? 'rtl' : 'ltr'}
         className="inline-block px-2 py-0.5 mx-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold"
       >
         {inner}
+      </bdi>
+    );
+  });
+}
+
+function renderClozeText(text: string, revealed: boolean): React.ReactNode {
+  const lines = text.split('\n');
+  return lines.map((line, lineIdx) => {
+    const rtl = hasArabic(line);
+    return (
+      <span
+        key={lineIdx}
+        dir={rtl ? 'rtl' : 'ltr'}
+        style={{ textAlign: rtl ? 'right' : 'left' }}
+        className="block"
+      >
+        {renderClozeSegment(line, revealed)}
       </span>
     );
   });
@@ -204,12 +240,14 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
               <span>Back</span>
             </button>
 
-            <div dir="auto" className="text-sm font-semibold tracking-tight truncate text-center">
-              {phase === 'map'
-                ? group.title
-                : phase === 'recall-map'
-                  ? 'Connection Map Recall'
-                  : `Card ${currentIndex + 1} of ${queue.length}`}
+            <div className="text-sm font-semibold tracking-tight truncate text-center">
+              {phase === 'map' ? (
+                <BidiText text={group.title} as="span" />
+              ) : phase === 'recall-map' ? (
+                'Connection Map Recall'
+              ) : (
+                `Card ${currentIndex + 1} of ${queue.length}`
+              )}
             </div>
 
             <div className="w-16 text-right text-xs text-blue-300 font-semibold shrink-0">
@@ -235,14 +273,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
         {phase === 'map' && (
           <div className="p-6 sm:p-8 space-y-6">
             <div>
-              <span
-                dir="auto"
+              <BidiText
+                text={`${room.section} • ${room.name}`}
+                as="span"
                 className="inline-block text-xs font-semibold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full"
-              >
-                {room.section} • {room.name}
-              </span>
-              <h2 dir="auto" className="text-2xl font-extrabold text-[#111c33] mt-3">
-                {group.title}
+              />
+              <h2 className="text-2xl font-extrabold text-[#111c33] mt-3">
+                <BidiText text={group.title} as="span" />
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 Study the connection map first. It will be hidden during active recall.
@@ -254,12 +291,10 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                 <GitBranch className="w-4 h-4" />
                 <span>Connection Map</span>
               </div>
-              <p
-                dir="auto"
-                className="text-sm sm:text-base text-slate-800 leading-relaxed whitespace-pre-line"
-              >
-                {group.map || 'No connection map provided for this group.'}
-              </p>
+              <BidiText
+                text={group.map || 'No connection map provided for this group.'}
+                className="text-sm sm:text-base text-slate-800 leading-relaxed"
+              />
             </div>
 
             <button
@@ -287,21 +322,18 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                 )}
                 {activeCard.type}
               </span>
-              <span dir="auto" className="text-xs text-slate-400 font-medium">
-                {group.title}
-              </span>
+              <BidiText text={group.title} as="span" className="text-xs text-slate-400 font-medium" />
             </div>
 
             {/* Question */}
-            <div className="min-h-[84px] flex items-center justify-center text-center px-2">
-              <h2
-                dir="auto"
-                className="text-lg sm:text-xl font-bold text-[#111c33] leading-snug whitespace-pre-line"
-              >
-                {activeCard.type === 'cloze'
-                  ? renderClozeText(activeCard.q, answerVisible)
-                  : activeCard.q}
-              </h2>
+            <div className="min-h-[84px] flex items-center justify-center px-2">
+              <div className="w-full text-lg sm:text-xl font-bold text-[#111c33] leading-snug">
+                {activeCard.type === 'cloze' ? (
+                  renderClozeText(activeCard.q, answerVisible)
+                ) : (
+                  <BidiText text={activeCard.q} />
+                )}
+              </div>
             </div>
 
             {/* Card Image (when visible) */}
@@ -380,14 +412,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
                     Answer
                   </div>
-                  <p
-                    dir={activeCard.type === 'type' ? 'ltr' : 'auto'}
-                    className={`text-sm sm:text-base font-semibold text-[#111c33] whitespace-pre-line ${
+                  <BidiText
+                    text={activeCard.a}
+                    forceLtr={activeCard.type === 'type'}
+                    className={`text-sm sm:text-base font-semibold text-[#111c33] ${
                       activeCard.type === 'type' ? 'font-mono bg-white p-2.5 rounded-xl border border-slate-200' : ''
                     }`}
-                  >
-                    {activeCard.a}
-                  </p>
+                  />
                 </div>
 
                 {activeCard.explain && (
@@ -395,9 +426,10 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
                       Explanation
                     </div>
-                    <p dir="auto" className="text-xs sm:text-sm text-slate-600 whitespace-pre-line">
-                      {activeCard.explain}
-                    </p>
+                    <BidiText
+                      text={activeCard.explain}
+                      className="text-xs sm:text-sm text-slate-600"
+                    />
                   </div>
                 )}
               </div>
@@ -456,12 +488,12 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                 Explain How Ideas Connect
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Write from memory how the concepts in <strong dir="auto">{group.title}</strong> connect, then compare with the group map.
+                Write from memory how the concepts in <strong dir={hasArabic(group.title) ? 'rtl' : 'ltr'}>{group.title}</strong> connect, then compare with the group map.
               </p>
             </div>
 
             <textarea
-              dir="auto"
+              {...getBidiInputProps(userMapRecall)}
               rows={4}
               value={userMapRecall}
               onChange={(e) => setUserMapRecall(e.target.value)}
@@ -483,17 +515,19 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                   <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
                     Your Recall
                   </div>
-                  <p dir="auto" className="text-xs sm:text-sm text-slate-700 whitespace-pre-line">
-                    {userMapRecall.trim() || '(Nothing typed)'}
-                  </p>
+                  <BidiText
+                    text={userMapRecall.trim() || '(Nothing typed)'}
+                    className="text-xs sm:text-sm text-slate-700"
+                  />
                 </div>
                 <div className="rounded-2xl bg-blue-50/70 border border-blue-200 p-4">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700 mb-1.5">
                     Original Map
                   </div>
-                  <p dir="auto" className="text-xs sm:text-sm text-slate-800 whitespace-pre-line">
-                    {group.map || 'No connection map provided.'}
-                  </p>
+                  <BidiText
+                    text={group.map || 'No connection map provided.'}
+                    className="text-xs sm:text-sm text-slate-800"
+                  />
                 </div>
               </div>
             )}
