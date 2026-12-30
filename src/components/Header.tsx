@@ -1,0 +1,200 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, Bell, RefreshCw, Search, X } from 'lucide-react';
+import { Room, Screen, SyncState } from '../types';
+import { getDaysOverdue, isRoomDueOrOverdue, isRoomOverdue } from '../lib/spacedRepetition';
+import { Logo } from './Logo';
+
+interface HeaderProps {
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  rooms: Room[];
+  displayName: string;
+  onStartReview: (roomId: string) => void;
+  onNavigate: (screen: Screen) => void;
+  syncState: SyncState;
+  syncError: string | null;
+  pendingOpsCount: number;
+  onRetrySync: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({
+  searchQuery,
+  onSearchChange,
+  rooms,
+  displayName,
+  onStartReview,
+  onNavigate,
+  syncState,
+  syncError,
+  pendingOpsCount,
+  onRetrySync,
+}) => {
+  const [bellOpen, setBellOpen] = useState(false);
+  const bellRef = useRef<HTMLDivElement>(null);
+
+  const dueRooms = rooms
+    .filter((r) => isRoomDueOrOverdue(r))
+    .sort((a, b) => a.schedule.nextReviewDate.localeCompare(b.schedule.nextReviewDate));
+
+  const initial = (displayName.trim()[0] || 'U').toUpperCase();
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
+        setBellOpen(false);
+      }
+    }
+    if (bellOpen) {
+      document.addEventListener('mousedown', handleOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [bellOpen]);
+
+  return (
+    <header className="sticky top-0 z-30 bg-[#f4f7fb]/95 backdrop-blur border-b border-slate-200/70">
+      <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        {/* Mobile/Tablet brand */}
+        <div className="flex items-center gap-2.5 lg:hidden shrink-0">
+          <Logo size="sm" variant="dark" />
+          <div className="leading-tight">
+            <div className="font-bold text-sm text-[#111c33]">TryHackMe</div>
+            <div className="text-[11px] font-semibold text-[#2563eb]">Study Review</div>
+          </div>
+        </div>
+
+        {/* Search bar */}
+        <div className="flex-1 max-w-md hidden sm:block">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search rooms..."
+              aria-label="Search rooms"
+              className="w-full pl-10 pr-8 py-2 bg-white border border-slate-200/90 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 shadow-xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Right actions: Bell + Avatar */}
+        <div className="flex items-center gap-3 ml-auto">
+          {/* Bell dropdown */}
+          <div className="relative" ref={bellRef}>
+            <button
+              type="button"
+              onClick={() => setBellOpen((prev) => !prev)}
+              aria-label={`Notifications (${dueRooms.length} due rooms)`}
+              className="relative p-2 rounded-full bg-white border border-slate-200/80 text-slate-600 hover:text-[#111c33] hover:bg-slate-50 transition-colors cursor-pointer"
+            >
+              <Bell className="w-5 h-5" />
+              {dueRooms.length > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ef4444] text-white text-[10px] font-bold flex items-center justify-center">
+                  {dueRooms.length}
+                </span>
+              )}
+            </button>
+
+            {bellOpen && (
+              <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50">
+                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                  <span className="font-semibold text-sm text-[#111c33]">Due Rooms</span>
+                  <span className="text-xs font-medium text-slate-500">
+                    {dueRooms.length} {dueRooms.length === 1 ? 'room' : 'rooms'}
+                  </span>
+                </div>
+                {dueRooms.length === 0 ? (
+                  <div className="p-5 text-center text-sm text-slate-500">
+                    You&apos;re all caught up! No rooms are due right now.
+                  </div>
+                ) : (
+                  <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {dueRooms.map((room) => {
+                      const overdue = isRoomOverdue(room);
+                      const days = getDaysOverdue(room);
+                      return (
+                        <li
+                          key={room.id}
+                          className="px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#111c33] truncate">
+                              {room.name}
+                            </p>
+                            <span
+                              className={`inline-block mt-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                                overdue
+                                  ? 'bg-red-50 text-red-600'
+                                  : 'bg-blue-50 text-blue-600'
+                              }`}
+                            >
+                              {overdue ? `${days}d overdue` : 'Due today'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBellOpen(false);
+                              onStartReview(room.id);
+                            }}
+                            className="shrink-0 px-3 py-1.5 rounded-lg bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Review
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Avatar */}
+          <button
+            type="button"
+            onClick={() => onNavigate('settings')}
+            title={`${displayName} — Settings`}
+            aria-label="Account settings"
+            className="w-9 h-9 rounded-full bg-[#111c33] text-white font-bold text-sm flex items-center justify-center shadow-xs hover:bg-[#1e2f54] transition-colors cursor-pointer"
+          >
+            {initial}
+          </button>
+        </div>
+      </div>
+
+      {/* Sync Error / Offline Retry Banner */}
+      {(syncState === 'error' || syncState === 'offline') && (
+        <div className="px-4 sm:px-6 lg:px-8 py-2 bg-amber-50 border-t border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-900">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              {syncState === 'offline'
+                ? 'You are offline. Your changes are saved locally and will sync automatically when online.'
+                : syncError || 'Cloud save failed. Your data is safely queued locally.'}
+              {pendingOpsCount > 0 ? ` (${pendingOpsCount} pending)` : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onRetrySync}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry Save
+          </button>
+        </div>
+      )}
+    </header>
+  );
+};
