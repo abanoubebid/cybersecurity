@@ -341,5 +341,18 @@ describe('bidi Arabic/English direction & <bdi> isolation', () => {
         .filter((s) => s.isLtrRun)
         .map((s) => s.text)
     ).toEqual(['nmap -sV', 'man nc', 'port:21']);
+
+    // Full curl command with quoted cookie + URL + leading -b flag + trailing id=1.
+    const case6 =
+      '-b اختصار لـ cookie (تحديدًا بيحمل اسم وقيمة الكوكي). مثال: curl -b "PHPSESSID=abc123" http://MACHINE_IP/profile.php?id=1 بيبعت الطلب وكأنك داخل جلسة بالكوكي ده، والناتج بيبقى محتوى صفحة profile.php بتاعة صاحب id=1.';
+    expect(
+      splitMixedLine(case6)
+        .filter((s) => s.isLtrRun)
+        .map((s) => s.text)
+    ).toEqual([
+      '-b',
+      'curl -b "PHPSESSID=abc123" http://MACHINE_IP/profile.php?id=1',
+      'id=1',
+    ]);
   });
 });
