@@ -219,17 +219,17 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
   );
 
   const buttonStyles: Record<Grade, string> = {
-    [Rating.Again]: 'bg-[#ef4444] hover:bg-red-600 text-white',
-    [Rating.Hard]: 'bg-[#f97316] hover:bg-orange-600 text-white',
-    [Rating.Good]: 'bg-[#22c55e] hover:bg-emerald-600 text-white',
-    [Rating.Easy]: 'bg-[#2563eb] hover:bg-blue-700 text-white',
+    [Rating.Again]: 'bg-[var(--btn-incorrect)] hover:opacity-95 text-white',
+    [Rating.Hard]: 'bg-[var(--btn-replace)] hover:opacity-95 text-white',
+    [Rating.Good]: 'bg-[var(--btn-correct)] hover:opacity-95 text-white',
+    [Rating.Easy]: 'bg-[var(--blue-primary)] hover:opacity-95 text-white',
   };
 
   return (
     <div className="max-w-2xl mx-auto">
-      <div className="bg-white rounded-3xl shadow-lg border border-slate-200/80 overflow-hidden">
+      <div className="app-card overflow-hidden">
         {/* Dark Navy Top Bar */}
-        <div className="bg-[#111c33] text-white px-5 pt-4 pb-5 space-y-3">
+        <div className="bg-[var(--review-header)] text-white px-5 pt-4 pb-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -260,12 +260,26 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
             </div>
           </div>
 
-          {/* Progress Bar */}
-          <div className="w-full h-2 bg-white/15 rounded-full overflow-hidden">
-            <div
-              style={{ width: `${progressPct}%` }}
-              className="h-full bg-[#3b82f6] rounded-full transition-all duration-300"
-            />
+          {/* Segmented Progress Bar */}
+          <div className="flex items-center gap-1.5" aria-label={`Progress ${progressPct}%`}>
+            {(phase === 'cards' ? queue : group.cards.length > 0 ? group.cards : [null]).map(
+              (_item, segIdx) => {
+                const isDone =
+                  phase === 'recall-map' ||
+                  (phase === 'cards' && segIdx < currentIndex);
+                return (
+                  <div
+                    key={segIdx}
+                    style={{
+                      backgroundColor: isDone
+                        ? 'var(--review-seg-done)'
+                        : 'var(--review-seg-rem)',
+                    }}
+                    className="h-2 flex-1 rounded-full transition-colors duration-300"
+                  />
+                );
+              }
+            )}
           </div>
         </div>
 
@@ -301,7 +315,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
               type="button"
               disabled={group.cards.length === 0}
               onClick={() => setPhase('cards')}
-              className="w-full py-3.5 rounded-2xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-40 text-white font-semibold text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 disabled:opacity-40 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Start Cards ({group.cards.length})</span>
               <Play className="w-4 h-4 fill-current" />
@@ -440,10 +454,15 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
               type="button"
               disabled={answerVisible}
               onClick={() => setAnswerVisible(true)}
-              className={`w-full py-3.5 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors ${
+              style={
                 answerVisible
-                  ? 'bg-slate-100 text-slate-400 cursor-default'
-                  : 'bg-[#dbeafe] hover:bg-blue-200 text-[#1d4ed8] cursor-pointer'
+                  ? undefined
+                  : { backgroundColor: 'var(--show-answer-bg)', color: 'var(--text-main)' }
+              }
+              className={`w-full py-3.5 rounded-[10px] font-semibold text-sm flex items-center justify-center gap-2 transition-colors ${
+                answerVisible
+                  ? 'bg-[var(--bg-page)] text-[var(--text-secondary)] cursor-default border border-[var(--border-card)]'
+                  : 'hover:opacity-90 cursor-pointer'
               }`}
             >
               <Eye className="w-4 h-4" />
@@ -535,7 +554,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
             <button
               type="button"
               onClick={handleFinishGroup}
-              className="w-full py-3.5 rounded-2xl bg-[#2563eb] hover:bg-blue-700 text-white font-semibold text-sm shadow-md cursor-pointer"
+              className="w-full py-3.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white font-semibold text-sm shadow-sm cursor-pointer"
             >
               Finish Session
             </button>

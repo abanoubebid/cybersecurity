@@ -17,7 +17,7 @@ const ITEMS: { id: Screen; label: string; icon: React.ComponentType<{ className?
 export const BottomNav: React.FC<BottomNavProps> = ({ activeScreen, onNavigate }) => {
   return (
     <nav
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-2 pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-topbar)]/95 backdrop-blur border-t border-[var(--border-card)] px-2 pb-[env(safe-area-inset-bottom)]"
       aria-label="Mobile navigation"
     >
       <div className="max-w-lg mx-auto grid grid-cols-4 h-16">
@@ -29,7 +29,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeScreen, onNavigate }
               type="button"
               onClick={() => onNavigate(id)}
               className={`flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors cursor-pointer ${
-                isActive ? 'text-[#2563eb]' : 'text-slate-500 hover:text-slate-800'
+                isActive ? 'text-[var(--blue-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-main)]'
               }`}
             >
               <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.4]' : 'stroke-[1.8]'}`} />

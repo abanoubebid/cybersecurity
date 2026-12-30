@@ -68,14 +68,14 @@ export const Header: React.FC<HeaderProps> = ({
   }, [bellOpen]);
 
   return (
-    <header className="sticky top-0 z-30 bg-[#f4f7fb]/95 backdrop-blur border-b border-slate-200/70">
+    <header className="sticky top-0 z-30 bg-[var(--bg-topbar)]/95 backdrop-blur border-b border-[var(--border-card)]">
       <div className="px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         {/* Mobile/Tablet brand */}
         <div className="flex items-center gap-2.5 lg:hidden shrink-0">
           <Logo size="sm" variant="dark" />
           <div className="leading-tight">
-            <div className="font-bold text-sm text-[#111c33]">TryHackMe</div>
-            <div className="text-[11px] font-semibold text-[#2563eb]">Study Review</div>
+            <div className="font-bold text-sm text-[var(--text-main)]">TryHackMe</div>
+            <div className="text-[11px] font-semibold text-[var(--blue-primary)]">Study Review</div>
           </div>
         </div>
 
@@ -90,7 +90,7 @@ export const Header: React.FC<HeaderProps> = ({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search rooms, groups, or cards..."
               aria-label="Search rooms"
-              className="w-full pl-10 pr-8 py-2 bg-white border border-slate-200/90 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 shadow-xs"
+              className="w-full pl-10 pr-8 py-2 bg-[var(--bg-card)] border border-[var(--border-card)] rounded-full text-sm text-[var(--text-main)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:ring-2 focus:ring-[var(--blue-primary)]/25 focus:border-[var(--blue-primary)]"
             />
             {searchQuery && (
               <button
@@ -112,49 +112,49 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => setBellOpen((prev) => !prev)}
               aria-label={`Notifications (${dueGroups.length} due groups)`}
-              className="relative p-2 rounded-full bg-white border border-slate-200/80 text-slate-600 hover:text-[#111c33] hover:bg-slate-50 transition-colors cursor-pointer"
+              className="relative p-2 rounded-full bg-[var(--bg-card)] border border-[var(--border-card)] text-[var(--text-secondary)] hover:text-[var(--text-main)] transition-colors cursor-pointer"
             >
               <Bell className="w-5 h-5" />
               {dueGroups.length > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ef4444] text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--btn-incorrect)] text-white text-[10px] font-bold flex items-center justify-center">
                   {dueGroups.length}
                 </span>
               )}
             </button>
 
             {bellOpen && (
-              <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50">
-                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                  <span className="font-semibold text-sm text-[#111c33]">Due Groups</span>
-                  <span className="text-xs font-medium text-slate-500">
+              <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] app-card shadow-xl overflow-hidden z-50">
+                <div className="px-4 py-3 border-b border-[var(--border-card)] flex items-center justify-between">
+                  <span className="font-semibold text-sm text-[var(--text-main)]">Due Groups</span>
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
                     {dueGroups.length} {dueGroups.length === 1 ? 'group' : 'groups'}
                   </span>
                 </div>
                 {dueGroups.length === 0 ? (
-                  <div className="p-5 text-center text-sm text-slate-500">
+                  <div className="p-5 text-center text-sm text-[var(--text-secondary)]">
                     You&apos;re all caught up! No groups are due right now.
                   </div>
                 ) : (
-                  <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                  <ul className="max-h-72 overflow-y-auto divide-y divide-[var(--border-card)]">
                     {dueGroups.map(({ room, group, overdue, daysOverdue }) => (
                       <li
                         key={`${room.id}-${group.id}`}
-                        className="px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50"
+                        className="px-4 py-3 flex items-center justify-between gap-2 hover:bg-[var(--bg-page)]"
                       >
                         <div className="min-w-0">
                           <BidiText
                             text={group.title}
-                            className="text-sm font-semibold text-[#111c33] truncate"
+                            className="text-sm font-semibold text-[var(--text-main)] truncate"
                           />
                           <BidiText
                             text={room.name}
-                            className="text-[11px] text-slate-400 truncate"
+                            className="text-[11px] text-[var(--text-secondary)] truncate"
                           />
                           <span
                             className={`inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                               overdue
-                                ? 'bg-red-50 text-red-600'
-                                : 'bg-blue-50 text-blue-600'
+                                ? 'bg-[var(--pill-overdue-bg)] text-[var(--pill-overdue-text)]'
+                                : 'bg-[var(--pill-due-bg)] text-[var(--pill-due-text)]'
                             }`}
                           >
                             {overdue ? `${daysOverdue}d overdue` : 'Due today'}
@@ -166,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
                             setBellOpen(false);
                             onStartReview(room.id, group.id);
                           }}
-                          className="shrink-0 px-3 py-1.5 rounded-lg bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                          className="shrink-0 px-3 py-1.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer"
                         >
                           Review
                         </button>
@@ -183,7 +183,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onNavigate('settings')}
             title={`${displayName} — Settings`}
             aria-label="Account settings"
-            className="w-9 h-9 rounded-full bg-[#111c33] text-white font-bold text-sm flex items-center justify-center shadow-xs hover:bg-[#1e2f54] transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[var(--sidebar-top)] text-white font-bold text-sm flex items-center justify-center shadow-xs hover:opacity-90 transition-opacity cursor-pointer"
           >
             {initial}
           </button>

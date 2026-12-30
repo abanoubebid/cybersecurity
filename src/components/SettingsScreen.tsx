@@ -49,8 +49,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   return (
     <div className="max-w-2xl mx-auto space-y-5">
       <div>
-        <h1 className="text-2xl font-extrabold text-[#111c33] tracking-tight">Settings</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
+        <h1 className="text-2xl font-extrabold text-[var(--text-main)] tracking-tight">Settings</h1>
+        <p className="text-sm text-[var(--text-secondary)] mt-0.5">
           Manage your profile, cloud sync, and app installation.
         </p>
       </div>
@@ -58,11 +58,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {/* Profile Card */}
       <form
         onSubmit={handleSaveName}
-        className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs space-y-4"
+        className="app-card p-5 sm:p-6 space-y-4"
       >
         <div className="flex items-center gap-2.5">
-          <User className="w-5 h-5 text-[#2563eb]" />
-          <h2 className="text-base font-bold text-[#111c33]">Profile</h2>
+          <User className="w-5 h-5 text-[var(--blue-primary)]" />
+          <h2 className="text-base font-bold text-[var(--text-main)]">Profile</h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -101,7 +101,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           )}
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-sm font-semibold cursor-pointer"
           >
             Save Changes
           </button>
@@ -109,7 +109,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       </form>
 
       {/* Cloud Sync Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs space-y-3">
+      <div className="app-card p-5 sm:p-6 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             {isCloudConfigured ? (
@@ -165,17 +165,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {/* PWA Install Card */}
       {canInstallPwa && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs flex items-center justify-between gap-4">
+        <div className="app-card p-5 sm:p-6 flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-bold text-[#111c33]">Install App</h2>
-            <p className="text-sm text-slate-500 mt-0.5">
+            <h2 className="text-base font-bold text-[var(--text-main)]">Install App</h2>
+            <p className="text-sm text-[var(--text-secondary)] mt-0.5">
               Install TryHackMe Study Review on your home screen or desktop.
             </p>
           </div>
           <button
             type="button"
             onClick={onInstallPwa}
-            className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#111c33] hover:bg-[#1e2f54] text-white text-sm font-semibold cursor-pointer"
+            className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[var(--sidebar-top)] hover:opacity-95 text-white text-sm font-semibold cursor-pointer"
           >
             <Download className="w-4 h-4" />
             Install
@@ -184,17 +184,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {/* Sign Out */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs flex items-center justify-between">
+      <div className="app-card p-5 sm:p-6 flex items-center justify-between">
         <div>
-          <h2 className="text-base font-bold text-[#111c33]">Account Session</h2>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h2 className="text-base font-bold text-[var(--text-main)]">Account Session</h2>
+          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
             Sign out of {user.email} on this device.
           </p>
         </div>
         <button
           type="button"
           onClick={onSignOut}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[var(--pill-overdue-bg)] hover:opacity-90 text-[var(--pill-overdue-text)] text-sm font-semibold cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           Sign Out

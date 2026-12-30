@@ -17,13 +17,18 @@ const NAV_ITEMS: { id: Screen; label: string; icon: React.ComponentType<{ classN
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onNavigate }) => {
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 bg-gradient-to-b from-[#111c33] via-[#13203b] to-[#0d1526] text-white relative overflow-hidden select-none">
+    <aside
+      style={{
+        background: 'linear-gradient(to bottom, var(--sidebar-top), var(--sidebar-bottom))',
+      }}
+      className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 text-white relative overflow-hidden select-none"
+    >
       {/* Top Brand */}
       <div className="px-5 pt-6 pb-7 flex items-center gap-3">
         <Logo size="md" variant="light" />
         <div className="leading-tight">
           <div className="font-bold text-sm tracking-tight text-white">TryHackMe</div>
-          <div className="text-xs font-semibold text-blue-400">Study Review</div>
+          <div className="text-xs font-semibold text-[var(--chart-bar)]">Study Review</div>
         </div>
       </div>
 
@@ -38,10 +43,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onNavigate }) =>
               key={id}
               type="button"
               onClick={() => onNavigate(id)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-[6px] text-sm font-medium transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-[#2563eb] text-white shadow-md shadow-blue-950/40'
-                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  ? 'bg-[var(--sidebar-active)] text-white shadow-sm'
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
               <Icon className="w-[18px] h-[18px] shrink-0" />
@@ -53,7 +58,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeScreen, onNavigate }) =>
 
       {/* Bottom motivational accent & subtle mountain silhouette */}
       <div className="relative pt-12 pb-6 px-5 mt-auto">
-        <p className="font-handwritten text-amber-300/90 text-2xl -rotate-3 relative z-10">
+        <p
+          style={{ color: 'var(--note-gold)' }}
+          className="font-handwritten text-2xl -rotate-3 relative z-10"
+        >
           Keep going!
         </p>
         <svg

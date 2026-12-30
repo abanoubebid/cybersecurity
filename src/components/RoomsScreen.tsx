@@ -76,15 +76,15 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#111c33] tracking-tight">Rooms</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h1 className="text-2xl font-extrabold text-[var(--text-main)] tracking-tight">Rooms</h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
             {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'} organized by Section &gt; Room &gt; Group
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('add-room')}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-sm font-semibold shadow-sm cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-sm font-semibold shadow-sm cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           Add Room
@@ -93,7 +93,7 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
 
       {/* Mobile Search */}
       <div className="sm:hidden relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="search"
           {...getBidiInputProps(searchQuery)}
@@ -101,19 +101,19 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search rooms, groups, or cards..."
           aria-label="Search rooms"
-          className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+          className="w-full pl-10 pr-4 py-2.5 bg-[var(--bg-card)] border border-[var(--border-card)] rounded-full text-sm text-[var(--text-main)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:ring-2 focus:ring-[var(--blue-primary)]/25"
         />
       </div>
 
       {filteredRooms.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#2563eb] flex items-center justify-center mx-auto mb-3">
+        <div className="app-card p-10 text-center">
+          <div className="w-12 h-12 rounded-[10px] bg-[var(--pill-due-bg)] text-[var(--blue-primary)] flex items-center justify-center mx-auto mb-3">
             <BookOpen className="w-6 h-6" />
           </div>
-          <h2 className="text-base font-bold text-[#111c33]">
+          <h2 className="text-base font-bold text-[var(--text-main)]">
             {rooms.length === 0 ? 'No rooms yet' : 'No matching rooms'}
           </h2>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
             {rooms.length === 0
               ? 'Paste your first room JSON to begin FSRS spaced repetition.'
               : 'Try adjusting your search query.'}
@@ -123,10 +123,10 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
         <div className="space-y-6">
           {Array.from(sectionsMap.entries()).map(([sectionName, sectionRooms]) => (
             <div key={sectionName} className="space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
-                <FolderOpen className="w-4 h-4 text-[#2563eb]" />
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] px-1">
+                <FolderOpen className="w-4 h-4 text-[var(--blue-primary)]" />
                 <BidiText text={sectionName} as="span" />
-                <span className="text-slate-400">({sectionRooms.length})</span>
+                <span className="opacity-70">({sectionRooms.length})</span>
               </div>
 
               <div className="space-y-4">
@@ -140,7 +140,7 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                   return (
                     <div
                       key={room.id}
-                      className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4"
+                      className="app-card p-5 space-y-4"
                     >
                       {/* Room Header */}
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -150,15 +150,15 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                           className="flex items-center gap-2 text-left cursor-pointer"
                         >
                           {isCollapsed ? (
-                            <ChevronRight className="w-5 h-5 text-slate-400" />
+                            <ChevronRight className="w-5 h-5 text-[var(--text-secondary)]" />
                           ) : (
-                            <ChevronDown className="w-5 h-5 text-slate-400" />
+                            <ChevronDown className="w-5 h-5 text-[var(--text-secondary)]" />
                           )}
                           <div>
-                            <h3 className="text-lg font-bold text-[#111c33]">
+                            <h3 className="text-lg font-bold text-[var(--text-main)]">
                               <BidiText text={room.name} as="span" />
                             </h3>
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-[var(--text-secondary)]">
                               {room.groups.length}{' '}
                               {room.groups.length === 1 ? 'group' : 'groups'} • {totalCards}{' '}
                               {totalCards === 1 ? 'card' : 'cards'}
@@ -171,10 +171,10 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                             <button
                               type="button"
                               onClick={() => onUndoReplace(room.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] bg-[var(--stat-overdue-bg)] text-[var(--text-main)] text-xs font-semibold cursor-pointer"
                               title="Restore previous version before replace"
                             >
-                              <RotateCcw className="w-3.5 h-3.5" />
+                              <RotateCcw className="w-3.5 h-3.5 text-[var(--stat-overdue-icon)]" />
                               Undo Replace
                             </button>
                           )}
@@ -187,14 +187,14 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                                   onDeleteRoom(room.id);
                                   setConfirmDeleteId(null);
                                 }}
-                                className="px-2.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold cursor-pointer"
+                                className="px-2.5 py-1.5 rounded-[6px] bg-[var(--btn-incorrect)] text-white text-xs font-semibold cursor-pointer"
                               >
                                 Confirm
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold cursor-pointer"
+                                className="px-2 py-1.5 rounded-[6px] bg-[var(--bg-page)] border border-[var(--border-card)] text-[var(--text-secondary)] text-xs font-semibold cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -204,7 +204,7 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                               type="button"
                               onClick={() => setConfirmDeleteId(room.id)}
                               aria-label={`Delete ${room.name}`}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-[6px] text-[var(--text-secondary)] hover:text-[var(--btn-incorrect)] hover:bg-[var(--pill-overdue-bg)]/40 transition-colors cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -214,7 +214,7 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
 
                       {/* Groups inside this Room (never mixed with other rooms) */}
                       {!isCollapsed && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-card)]">
                           {room.groups.map((group) => {
                             const overdue = isGroupOverdue(group);
                             const dueToday = isGroupDueToday(group);
@@ -225,22 +225,22 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                             return (
                               <div
                                 key={group.id}
-                                className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 flex items-center justify-between gap-3"
+                                className="rounded-[10px] border border-[var(--border-card)] bg-[var(--bg-page)] p-3.5 flex items-center justify-between gap-3"
                               >
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <BidiText
                                       text={group.title}
                                       as="span"
-                                      className="font-semibold text-sm text-[#111c33] truncate"
+                                      className="font-semibold text-sm text-[var(--text-main)] truncate"
                                     />
                                     <span
                                       className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                                         overdue
-                                          ? 'bg-red-50 text-red-600'
+                                          ? 'bg-[var(--pill-overdue-bg)] text-[var(--pill-overdue-text)]'
                                           : dueToday
-                                            ? 'bg-blue-50 text-blue-600'
-                                            : 'bg-emerald-50 text-emerald-700'
+                                            ? 'bg-[var(--pill-due-bg)] text-[var(--pill-due-text)]'
+                                            : 'bg-[var(--stat-studied-bg)] text-[var(--stat-studied-icon)]'
                                       }`}
                                     >
                                       {overdue
@@ -250,7 +250,7 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                                           : `Next: ${formatDisplayDate(earliestDue)}`}
                                     </span>
                                   </div>
-                                  <div className="text-xs text-slate-400 mt-1">
+                                  <div className="text-xs text-[var(--text-secondary)] mt-1">
                                     {group.cards.length}{' '}
                                     {group.cards.length === 1 ? 'card' : 'cards'} • Last:{' '}
                                     {formatDisplayDate(lastReviewed)}
@@ -261,7 +261,7 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                                   type="button"
                                   disabled={group.cards.length === 0}
                                   onClick={() => onStartReview(room.id, group.id)}
-                                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-semibold shadow-2xs cursor-pointer"
+                                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
                                 >
                                   <span>Review</span>
                                   <Play className="w-3 h-3 fill-current" />

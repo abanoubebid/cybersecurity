@@ -21,18 +21,24 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
 
   return (
     <div className="max-w-md mx-auto">
-      <div className="relative rounded-3xl bg-gradient-to-b from-[#111c33] to-[#0c1426] text-white p-8 shadow-2xl overflow-hidden text-center space-y-6">
+      <div
+        style={{ backgroundColor: 'var(--results-bg)' }}
+        className="relative rounded-[10px] text-white p-8 shadow-2xl overflow-hidden text-center space-y-6"
+      >
         {/* Decorative confetti dots */}
         <div className="pointer-events-none absolute inset-0 opacity-40" aria-hidden="true">
-          <span className="absolute top-8 left-10 w-2 h-2 rounded-full bg-amber-400" />
-          <span className="absolute top-14 right-12 w-2 h-2 rounded-full bg-blue-400" />
-          <span className="absolute top-24 left-16 w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          <span className="absolute bottom-24 right-10 w-2 h-2 rounded-full bg-pink-400" />
-          <span className="absolute bottom-16 left-12 w-1.5 h-1.5 rounded-full bg-amber-300" />
+          <span style={{ backgroundColor: 'var(--results-trophy)' }} className="absolute top-8 left-10 w-2 h-2 rounded-full" />
+          <span style={{ backgroundColor: 'var(--chart-bar)' }} className="absolute top-14 right-12 w-2 h-2 rounded-full" />
+          <span style={{ backgroundColor: 'var(--results-ring)' }} className="absolute top-24 left-16 w-1.5 h-1.5 rounded-full" />
+          <span style={{ backgroundColor: 'var(--btn-incorrect)' }} className="absolute bottom-24 right-10 w-2 h-2 rounded-full" />
+          <span style={{ backgroundColor: 'var(--note-gold)' }} className="absolute bottom-16 left-12 w-1.5 h-1.5 rounded-full" />
         </div>
 
         {/* Trophy */}
-        <div className="relative z-10 w-16 h-16 rounded-2xl bg-amber-400/15 border border-amber-400/30 text-amber-400 flex items-center justify-center mx-auto">
+        <div
+          style={{ color: 'var(--results-trophy)' }}
+          className="relative z-10 w-16 h-16 rounded-[10px] bg-white/10 border border-white/15 flex items-center justify-center mx-auto"
+        >
           <Trophy className="w-9 h-9" />
         </div>
 
@@ -53,7 +59,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 cy="52"
                 r={radius}
                 fill="none"
-                stroke="#1e293b"
+                stroke="#23314D"
                 strokeWidth="10"
               />
               <circle
@@ -61,7 +67,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
                 cy="52"
                 r={radius}
                 fill="none"
-                stroke="#22c55e"
+                stroke="var(--results-ring)"
                 strokeWidth="10"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -90,7 +96,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="w-full py-3.5 rounded-2xl bg-[#2563eb] hover:bg-blue-600 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-900/40 cursor-pointer"
+            className="w-full py-3.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Home className="w-4 h-4" />
             <span>Back to Dashboard</span>
@@ -99,7 +105,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           <button
             type="button"
             onClick={onBrowseRooms}
-            className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 rounded-[10px] bg-white/10 hover:bg-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <BookOpen className="w-4 h-4" />
             <span>Browse Rooms</span>

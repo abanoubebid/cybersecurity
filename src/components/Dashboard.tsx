@@ -98,17 +98,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search rooms, groups, or cards..."
           aria-label="Search rooms"
-          className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+          className="w-full pl-10 pr-4 py-2.5 bg-[var(--bg-card)] border border-[var(--border-card)] rounded-full text-sm text-[var(--text-main)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:ring-2 focus:ring-[var(--blue-primary)]/25"
         />
       </div>
 
       {/* Greeting + Illustration */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111c33] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-main)] tracking-tight">
             {getGreeting()}, {displayName} <span aria-hidden="true">👋</span>
           </h1>
-          <p className="text-sm sm:text-base text-slate-500 mt-1">
+          <p className="text-sm sm:text-base text-[var(--text-secondary)] mt-1">
             {dueQueue.length > 0
               ? 'Your next group review is ready.'
               : rooms.length === 0
@@ -153,49 +153,49 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Stat Cards + Continue Reviewing Button */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
-        <div className="rounded-2xl bg-[#eaf2ff] border border-blue-100 p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="w-10 h-10 rounded-xl bg-white/80 text-[#2563eb] flex items-center justify-center shrink-0">
+        <div className="rounded-[10px] stat-card-due border border-[var(--border-card)] p-4 flex items-center gap-3.5 shadow-[0_2px_8px_rgba(14,26,52,0.04)]">
+          <div className="w-10 h-10 rounded-[10px] bg-white/80 text-[var(--blue-primary)] flex items-center justify-center shrink-0">
             <Calendar className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-600">Due Today</div>
-            <div className="text-2xl font-extrabold text-[#111c33] leading-tight">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">Due Today</div>
+            <div className="text-2xl font-extrabold text-[var(--text-main)] leading-tight">
               {stats.dueTodayCount}
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#fff1e6] border border-orange-100 p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="w-10 h-10 rounded-xl bg-white/80 text-[#ea580c] flex items-center justify-center shrink-0">
+        <div className="rounded-[10px] stat-card-overdue border border-[var(--border-card)] p-4 flex items-center gap-3.5 shadow-[0_2px_8px_rgba(14,26,52,0.04)]">
+          <div className="w-10 h-10 rounded-[10px] bg-white/80 text-[var(--stat-overdue-icon)] flex items-center justify-center shrink-0">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-600">Overdue</div>
-            <div className="text-2xl font-extrabold text-[#111c33] leading-tight">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">Overdue</div>
+            <div className="text-2xl font-extrabold text-[var(--text-main)] leading-tight">
               {stats.overdueCount}
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#eafaf0] border border-emerald-100 p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="w-10 h-10 rounded-xl bg-white/80 text-[#16a34a] flex items-center justify-center shrink-0">
+        <div className="rounded-[10px] stat-card-studied border border-[var(--border-card)] p-4 flex items-center gap-3.5 shadow-[0_2px_8px_rgba(14,26,52,0.04)]">
+          <div className="w-10 h-10 rounded-[10px] bg-white/80 text-[var(--stat-studied-icon)] flex items-center justify-center shrink-0">
             <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-600">Rooms Studied</div>
-            <div className="text-2xl font-extrabold text-[#111c33] leading-tight">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">Rooms Studied</div>
+            <div className="text-2xl font-extrabold text-[var(--text-main)] leading-tight">
               {stats.roomsStudiedCount}
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#f3ecff] border border-purple-100 p-4 flex items-center gap-3.5 shadow-2xs">
-          <div className="w-10 h-10 rounded-xl bg-white/80 text-[#7c3aed] flex items-center justify-center shrink-0">
+        <div className="rounded-[10px] stat-card-retention border border-[var(--border-card)] p-4 flex items-center gap-3.5 shadow-[0_2px_8px_rgba(14,26,52,0.04)]">
+          <div className="w-10 h-10 rounded-[10px] bg-white/80 text-[var(--stat-retention-icon)] flex items-center justify-center shrink-0">
             <Trophy className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-600">Retention (30d)</div>
-            <div className="text-2xl font-extrabold text-[#111c33] leading-tight">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">Retention (30d)</div>
+            <div className="text-2xl font-extrabold text-[var(--text-main)] leading-tight">
               {stats.retentionPercent}%
             </div>
           </div>
@@ -213,7 +213,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 onNavigate('add-room');
               }
             }}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#2563eb] hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full py-3.5 px-4 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <span>
               {nextGroupToReview
@@ -230,20 +230,20 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* Lower Two-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Today's Due & Overdue Groups Queue */}
-        <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
+        <section className="lg:col-span-7 app-card p-5">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#2563eb] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--pill-due-bg)] text-[var(--blue-primary)] flex items-center justify-center">
                 <Layers className="w-4 h-4" />
               </div>
-              <h2 className="text-base sm:text-lg font-bold text-[#111c33]">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--text-main)]">
                 Today&apos;s Queue
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('rooms')}
-              className="text-xs sm:text-sm font-semibold text-[#2563eb] hover:text-blue-800 inline-flex items-center gap-0.5 cursor-pointer"
+              className="text-xs sm:text-sm font-semibold text-[var(--blue-primary)] hover:opacity-80 inline-flex items-center gap-0.5 cursor-pointer"
             >
               <span>See all</span>
               <ChevronRight className="w-4 h-4" />
@@ -251,8 +251,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </div>
 
           {dueQueue.length === 0 ? (
-            <div className="py-10 px-4 text-center rounded-xl bg-slate-50/70 border border-dashed border-slate-200">
-              <p className="text-sm font-medium text-slate-600">
+            <div className="py-10 px-4 text-center rounded-[10px] bg-[var(--bg-page)] border border-dashed border-[var(--border-card)]">
+              <p className="text-sm font-medium text-[var(--text-secondary)]">
                 {rooms.length === 0
                   ? 'No rooms added yet.'
                   : query
@@ -263,7 +263,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('add-room')}
-                  className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                  className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   Add Room
@@ -271,7 +271,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               )}
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-[var(--border-card)]">
               {dueQueue.map((item, idx) => {
                 const daysOverdue = getGroupDaysOverdue(item.group);
                 const lastReviewed = getGroupLastReviewedAt(item.group);
@@ -282,7 +282,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#111c33] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-[10px] bg-[var(--bg-page)] border border-[var(--border-card)] text-[var(--text-main)] flex items-center justify-center shrink-0">
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -290,19 +290,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           <BidiText
                             text={item.group.title}
                             as="span"
-                            className="font-semibold text-sm text-[#111c33] truncate"
+                            className="font-semibold text-sm text-[var(--text-main)] truncate"
                           />
                           <span
                             className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                               item.isOverdue
-                                ? 'bg-red-50 text-red-600'
-                                : 'bg-blue-50 text-blue-600'
+                                ? 'bg-[var(--pill-overdue-bg)] text-[var(--pill-overdue-text)]'
+                                : 'bg-[var(--pill-due-bg)] text-[var(--pill-due-text)]'
                             }`}
                           >
                             {item.isOverdue ? `${daysOverdue}d overdue` : 'due today'}
                           </span>
                         </div>
-                        <div className="text-xs text-slate-400 mt-0.5 truncate">
+                        <div className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">
                           <BidiText text={item.roomName} as="span" /> • {item.group.cards.length} cards • Last:{' '}
                           {formatDisplayDate(lastReviewed)}
                         </div>
@@ -312,7 +312,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => onStartReview(item.roomId, item.group.id)}
-                      className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold transition-opacity cursor-pointer"
                     >
                       <span>Review</span>
                       <Play className="w-3 h-3 fill-current" />
@@ -325,31 +325,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </section>
 
         {/* Your Progress This Week */}
-        <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col justify-between">
+        <section className="lg:col-span-5 app-card p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#2563eb] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-[10px] bg-[var(--pill-due-bg)] text-[var(--blue-primary)] flex items-center justify-center">
                   <BarChart3 className="w-4 h-4" />
                 </div>
-                <h2 className="text-base sm:text-lg font-bold text-[#111c33]">
+                <h2 className="text-base sm:text-lg font-bold text-[var(--text-main)]">
                   Your Progress This Week
                 </h2>
               </div>
               {latestScoredPoint && (
-                <span className="px-2.5 py-0.5 rounded-full border border-blue-200 bg-blue-50 text-[#2563eb] text-xs font-bold">
+                <span className="px-2.5 py-0.5 rounded-full border border-[var(--border-card)] bg-[var(--pill-due-bg)] text-[var(--pill-due-text)] text-xs font-bold">
                   {latestScoredPoint.score}%
                 </span>
               )}
             </div>
 
-            <div className="relative h-40 flex items-end justify-between gap-2 pt-6 pb-2 border-b border-slate-100">
-              <div className="absolute inset-x-0 top-6 border-t border-dashed border-slate-200/80 pointer-events-none" />
-              <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-200/80 pointer-events-none" />
+            <div className="relative h-40 flex items-end justify-between gap-2 pt-6 pb-2 border-b border-[var(--border-card)]">
+              <div className="absolute inset-x-0 top-6 border-t border-dashed border-[var(--border-card)] pointer-events-none" />
+              <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-[var(--border-card)] pointer-events-none" />
 
-              {stats.weeklyProgress.map((day) => {
+              {stats.weeklyProgress.map((day, idx) => {
                 const heightPct = day.score !== null ? Math.max(10, day.score) : 6;
                 const hasData = day.score !== null;
+                const isLatestTwo = idx >= stats.weeklyProgress.length - 2;
                 return (
                   <div
                     key={day.dateStr}
@@ -362,12 +363,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   >
                     <div className="w-full max-w-[28px] flex-1 flex items-end justify-center">
                       <div
-                        style={{ height: `${heightPct}%` }}
-                        className={`w-full rounded-t-lg transition-all duration-300 ${
-                          hasData
-                            ? 'bg-gradient-to-t from-[#2563eb] to-[#60a5fa]'
-                            : 'bg-slate-100'
-                        }`}
+                        style={{
+                          height: `${heightPct}%`,
+                          backgroundColor: hasData
+                            ? isLatestTwo
+                              ? 'var(--chart-bar-latest)'
+                              : 'var(--chart-bar)'
+                            : 'var(--border-card)',
+                        }}
+                        className="w-full rounded-t-[6px] transition-all duration-300"
                       />
                     </div>
                   </div>
@@ -379,7 +383,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               {stats.weeklyProgress.map((day) => (
                 <span
                   key={day.dayLabel}
-                  className="flex-1 text-center text-[11px] font-medium text-slate-500"
+                  className="flex-1 text-center text-[11px] font-medium text-[var(--text-secondary)]"
                 >
                   {day.dayLabel}
                 </span>
@@ -387,15 +391,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
           </div>
 
-          <div className="mt-5 pt-4 border-t border-slate-100">
+          <div className="mt-5 pt-4 border-t border-[var(--border-card)]">
             <div className="flex items-center justify-between text-xs font-semibold mb-2">
-              <span className="text-slate-600">Consistency</span>
-              <span className="text-[#111c33]">{stats.consistencyDays}/7 days</span>
+              <span className="text-[var(--text-secondary)]">Consistency</span>
+              <span className="text-[var(--text-main)]">{stats.consistencyDays}/7 days</span>
             </div>
-            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div className="w-full h-2.5 bg-[var(--border-card)]/60 rounded-full overflow-hidden">
               <div
-                style={{ width: `${Math.round((stats.consistencyDays / 7) * 100)}%` }}
-                className="h-full bg-[#22c55e] rounded-full transition-all duration-300"
+                style={{
+                  width: `${Math.round((stats.consistencyDays / 7) * 100)}%`,
+                  backgroundColor: 'var(--progress-fill)',
+                }}
+                className="h-full rounded-full transition-all duration-300"
               />
             </div>
           </div>
@@ -403,21 +410,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Weak Cards List */}
-      <section className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs">
+      <section className="app-card p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-orange-50 text-[#ea580c] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-[10px] bg-[var(--stat-overdue-bg)] text-[var(--stat-overdue-icon)] flex items-center justify-center">
               <Flame className="w-4 h-4" />
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-[#111c33]">Weak Cards</h2>
+            <h2 className="text-base sm:text-lg font-bold text-[var(--text-main)]">Weak Cards</h2>
           </div>
-          <span className="text-xs font-medium text-slate-500">
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
             Cards rated Again
           </span>
         </div>
 
         {filteredWeakCards.length === 0 ? (
-          <p className="text-sm text-slate-500 py-4 text-center">
+          <p className="text-sm text-[var(--text-secondary)] py-4 text-center">
             No weak cards right now. Keep reviewing!
           </p>
         ) : (
@@ -425,24 +432,24 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {filteredWeakCards.map((item) => (
               <li
                 key={item.card.id}
-                className="rounded-xl border border-slate-200/80 p-3.5 flex items-center justify-between gap-3 bg-slate-50/50"
+                className="rounded-[10px] border border-[var(--border-card)] p-3.5 flex items-center justify-between gap-3 bg-[var(--bg-page)]"
               >
                 <div className="min-w-0">
                   <BidiText
                     text={item.card.q}
-                    className="text-sm font-semibold text-[#111c33] truncate"
+                    className="text-sm font-semibold text-[var(--text-main)] truncate"
                   />
-                  <div className="text-xs text-slate-500 mt-0.5 truncate">
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">
                     <BidiText text={`${item.roomName} • ${item.groupTitle}`} as="span" />
                   </div>
-                  <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700">
+                  <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--pill-overdue-bg)] text-[var(--pill-overdue-text)]">
                     {item.card.fsrs.lapses} {item.card.fsrs.lapses === 1 ? 'lapse' : 'lapses'}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onStartReview(item.roomId, item.groupId)}
-                  className="shrink-0 px-3 py-1.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                  className="shrink-0 px-3 py-1.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer"
                 >
                   Review Group
                 </button>

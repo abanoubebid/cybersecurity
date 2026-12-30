@@ -273,34 +273,34 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 shadow-2xs space-y-5">
+      <div className="app-card p-5 sm:p-7 space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#2563eb] text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full bg-[var(--blue-primary)] text-white flex items-center justify-center">
               <Plus className="w-5 h-5" />
             </div>
-            <h1 className="text-xl font-extrabold text-[#111c33]">Add Room</h1>
+            <h1 className="text-xl font-extrabold text-[var(--text-main)]">Add Room</h1>
           </div>
 
           <button
             type="button"
             onClick={() => handleJsonChange(EXAMPLE_JSON)}
-            className="text-xs font-semibold text-[#2563eb] hover:text-blue-800 cursor-pointer"
+            className="text-xs font-semibold text-[var(--blue-primary)] hover:opacity-80 cursor-pointer"
           >
             Insert Example JSON
           </button>
         </div>
 
-        <p className="text-sm font-medium text-slate-600">
+        <p className="text-sm font-medium text-[var(--text-secondary)]">
           Paste your room JSON below (Section &gt; Room &gt; Groups up to 10 cards):
         </p>
 
         {/* Dark Code Editor with Line Numbers */}
-        <div className="rounded-2xl bg-[#111c33] border border-slate-800 overflow-hidden flex font-mono text-xs sm:text-sm">
+        <div className="rounded-[10px] bg-[var(--editor-bg)] border border-[var(--border-card)] overflow-hidden flex font-mono text-xs sm:text-sm">
           <div
             aria-hidden="true"
-            className="py-4 px-3 bg-[#0c1527] text-slate-500 text-right select-none leading-6 min-w-[2.5rem]"
+            className="py-4 px-3 bg-black/20 text-slate-400 text-right select-none leading-6 min-w-[2.5rem]"
           >
             {Array.from({ length: lineCount }, (_, i) => (
               <div key={i + 1}>{i + 1}</div>
@@ -313,22 +313,31 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
             rows={10}
             placeholder={EXAMPLE_JSON}
             aria-label="Room JSON input"
-            className="w-full py-4 px-4 bg-transparent text-emerald-300 placeholder:text-slate-600 focus:outline-none resize-y leading-6 font-mono whitespace-pre overflow-x-auto"
+            className="w-full py-4 px-4 bg-transparent text-slate-100 placeholder:text-slate-500 focus:outline-none resize-y leading-6 font-mono whitespace-pre overflow-x-auto"
           />
         </div>
 
         {/* Validation Feedback */}
         {jsonText.trim().length > 0 && (
           <div
-            className={`rounded-xl px-4 py-3 border text-sm ${
+            style={
               validation.valid
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                : 'bg-red-50 border-red-200 text-red-800'
-            }`}
+                ? {
+                    backgroundColor: 'var(--valid-bg)',
+                    color: 'var(--valid-text)',
+                    borderColor: 'var(--valid-text)',
+                  }
+                : {
+                    backgroundColor: 'var(--pill-overdue-bg)',
+                    color: 'var(--pill-overdue-text)',
+                    borderColor: 'var(--pill-overdue-text)',
+                  }
+            }
+            className="rounded-[10px] px-4 py-3 border text-sm"
           >
             {validation.valid && draft ? (
               <div className="flex items-center gap-2 font-semibold">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>
                   JSON is valid! ({draft.groups.length}{' '}
                   {draft.groups.length === 1 ? 'group' : 'groups'}, {totalCards}{' '}
@@ -338,7 +347,7 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
             ) : (
               <div className="space-y-1">
                 <div className="flex items-center gap-2 font-semibold">
-                  <XCircle className="w-4 h-4 text-red-600 shrink-0" />
+                  <XCircle className="w-4 h-4 shrink-0" />
                   <span>Please fix the following errors:</span>
                 </div>
                 <ul className="list-disc list-inside text-xs space-y-0.5 pl-1">
@@ -707,7 +716,7 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-[10px] bg-[var(--bg-page)] border border-[var(--border-card)] text-[var(--text-secondary)] text-sm font-semibold transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -715,7 +724,7 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
             type="button"
             disabled={!draft}
             onClick={handleSaveClick}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition-opacity cursor-pointer"
           >
             <span>Save Room</span>
             <Save className="w-4 h-4" />
@@ -731,19 +740,19 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
           aria-modal="true"
           aria-labelledby="replace-modal-title"
         >
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="app-card max-w-sm w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-[10px] bg-[var(--stat-overdue-bg)] text-[var(--stat-overdue-icon)] flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
-              <h2 id="replace-modal-title" className="text-lg font-bold text-[#111c33]">
+              <h2 id="replace-modal-title" className="text-lg font-bold text-[var(--text-main)]">
                 Replace Room?
               </h2>
             </div>
 
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[var(--text-secondary)]">
               A room named{' '}
-              <span className="font-semibold text-[#111c33]">{pendingDuplicate.name}</span>{' '}
+              <span className="font-semibold text-[var(--text-main)]">{pendingDuplicate.name}</span>{' '}
               already exists. Replacing it will preserve FSRS progress on all unchanged
               cards and keep the previous version for undo.
             </p>
@@ -755,14 +764,14 @@ export const AddRoomScreen: React.FC<AddRoomScreenProps> = ({
                   setShowReplaceModal(false);
                   setPendingDuplicate(null);
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-[10px] bg-[var(--bg-page)] border border-[var(--border-card)] text-[var(--text-secondary)] text-sm font-semibold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmReplace}
-                className="px-4 py-2 rounded-xl bg-[#f97316] hover:bg-orange-600 text-white text-sm font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-[10px] bg-[var(--btn-replace)] hover:opacity-95 text-white text-sm font-semibold cursor-pointer"
               >
                 Replace
               </button>

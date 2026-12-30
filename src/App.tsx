@@ -524,7 +524,7 @@ export function App() {
     activeRoom?.groups.find((g) => g.id === activeGroupId) || null;
 
   return (
-    <div className="min-h-screen flex bg-[#f4f7fb] text-[#111c33]">
+    <div className="min-h-screen flex bg-[var(--bg-page)] text-[var(--text-main)]">
       <Sidebar activeScreen={screen} onNavigate={setScreen} />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
@@ -543,14 +543,14 @@ export function App() {
 
         <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-7xl w-full mx-auto">
           {undoToastRoomId && (
-            <div className="mb-5 rounded-2xl bg-[#111c33] text-white px-4 py-3 flex items-center justify-between gap-3 shadow-md">
+            <div className="mb-5 rounded-[10px] bg-[var(--sidebar-top)] text-white px-4 py-3 flex items-center justify-between gap-3 shadow-md">
               <span className="text-sm font-medium">
                 Room replaced. Unchanged card progress preserved &amp; previous version saved.
               </span>
               <button
                 type="button"
                 onClick={() => handleUndoReplace(undoToastRoomId)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#111c33] text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[var(--note-gold)] text-[var(--text-main)] text-xs font-bold cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Undo Replace

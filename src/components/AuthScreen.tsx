@@ -51,10 +51,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUp }) =>
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
-        {/* Top Navy Header */}
-        <div className="bg-gradient-to-br from-[#111c33] to-[#1a2b4c] px-7 py-7 text-white flex items-center gap-3.5">
+    <div className="min-h-screen bg-[var(--bg-page)] flex flex-col justify-center items-center p-4">
+      <div className="w-full max-w-md app-card overflow-hidden">
+        <div
+          style={{
+            background: 'linear-gradient(135deg, var(--sidebar-top), var(--sidebar-bottom))',
+          }}
+          className="px-7 py-7 text-white flex items-center gap-3.5"
+        >
           <Logo size="lg" variant="light" />
           <div>
             <h1 className="text-xl font-bold tracking-tight">TryHackMe Study Review</h1>
@@ -165,7 +169,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSignIn, onSignUp }) =>
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-60 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+            className="w-full py-3 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 disabled:opacity-60 text-white font-semibold text-sm shadow-sm transition-opacity cursor-pointer"
           >
             {loading
               ? 'Please wait...'
