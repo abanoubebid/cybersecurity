@@ -4,6 +4,7 @@ import {
   CardGroup,
   CardReviewLog,
   ReviewHistoryEntry,
+  ReviewMode,
   Room,
   RoomSnapshot,
   Screen,
@@ -27,6 +28,7 @@ import {
   signUpLocal,
 } from './lib/storage';
 import { createNewFsrsCard, toLocalDateString } from './lib/fsrs';
+import { computeDashboardStats, isGroupNew } from './lib/stats';
 import { AuthScreen } from './components/AuthScreen';
 import { Sidebar } from './components/Sidebar';
 import { BottomNav } from './components/BottomNav';
@@ -51,13 +53,19 @@ export function App() {
     rooms: [],
     history: [],
     displayName: 'User',
+    newGroupsPerDay: 2,
     updatedAt: new Date().toISOString(),
   });
 
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
+  const [reviewMode, setReviewMode] = useState<ReviewMode>('today');
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
+  const [adhocPracticeGroup, setAdhocPracticeGroup] = useState<CardGroup | null>(null);
+  const [practiceRoomQueue, setPracticeRoomQueue] = useState<
+    { roomId: string; groupId: string }[]
+  >([]);
   const [lastOutcome, setLastOutcome] = useState<ReviewOutcome | null>(null);
 
   const [undoToastRoomId, setUndoToastRoomId] = useState<string | null>(null);
@@ -164,6 +172,7 @@ export function App() {
         rooms: [],
         history: [],
         displayName: 'User',
+        newGroupsPerDay: 2,
         updatedAt: new Date().toISOString(),
       });
       setPendingOps([]);
@@ -296,7 +305,6 @@ export function App() {
               updatedAt: existing.updatedAt,
             };
 
-            // Index existing cards to preserve progress of unchanged cards
             const cardLookup = new Map<string, StudyCard>();
             const groupIdByTitle = new Map<string, string>();
             for (const eg of existing.groups) {
@@ -422,19 +430,89 @@ export function App() {
     );
   }
 
-  function handleStartReview(roomId: string, groupId: string) {
+  // Mode 1: Today (updates FSRS & retention)
+  function handleStartTodayReview(roomId: string, groupId: string) {
+    setReviewMode('today');
+    setAdhocPracticeGroup(null);
+    setPracticeRoomQueue([]);
     setActiveRoomId(roomId);
     setActiveGroupId(groupId);
     setLastOutcome(null);
     setScreen('review');
   }
 
+  // Mode 2: Practice single group (does NOT update FSRS or retention)
+  function handlePracticeGroup(roomId: string, groupId: string) {
+    setReviewMode('practice');
+    setAdhocPracticeGroup(null);
+    setPracticeRoomQueue([]);
+    setActiveRoomId(roomId);
+    setActiveGroupId(groupId);
+    setLastOutcome(null);
+    setScreen('review');
+  }
+
+  // Mode 2: Practice whole room one group at a time (does NOT update FSRS or retention)
+  function handlePracticeRoom(roomId: string) {
+    const room = dataset.rooms.find((r) => r.id === roomId);
+    if (!room) return;
+    const queue = room.groups
+      .filter((g) => g.cards.length > 0)
+      .map((g) => ({ roomId: room.id, groupId: g.id }));
+    if (queue.length === 0) return;
+
+    const [first, ...rest] = queue;
+    setReviewMode('practice');
+    setAdhocPracticeGroup(null);
+    setPracticeRoomQueue(rest);
+    setActiveRoomId(first.roomId);
+    setActiveGroupId(first.groupId);
+    setLastOutcome(null);
+    setScreen('review');
+  }
+
+  // Mode 2: Practice only weak cards in a room (does NOT update FSRS or retention)
+  function handlePracticeWeakCards(roomId: string) {
+    const room = dataset.rooms.find((r) => r.id === roomId);
+    if (!room) return;
+    const weakCards = room.groups.flatMap((g) =>
+      g.cards.filter((c) => (c.fsrs.lapses ?? 0) > 0)
+    );
+    if (weakCards.length === 0) return;
+
+    setReviewMode('practice');
+    setPracticeRoomQueue([]);
+    setActiveRoomId(room.id);
+    setActiveGroupId(null);
+    setAdhocPracticeGroup({
+      id: `weak-${room.id}`,
+      title: 'Weak Cards Practice',
+      map: room.groups
+        .map((g) => g.map)
+        .filter(Boolean)
+        .join('\n'),
+      cards: weakCards,
+    });
+    setLastOutcome(null);
+    setScreen('review');
+  }
+
   function handleCompleteReview(outcome: ReviewOutcome) {
+    // Practice mode NEVER updates FSRS, due dates, or retention
+    if (outcome.mode === 'practice') {
+      setLastOutcome(outcome);
+      setScreen('results');
+      return;
+    }
+
     const now = new Date();
     const nowIso = now.toISOString();
     const reviewedDate = toLocalDateString(now);
     const target = dataset.rooms.find((r) => r.id === outcome.roomId);
     if (!target) return;
+
+    const targetGroup = target.groups.find((g) => g.id === outcome.groupId);
+    const wasNewGroup = targetGroup ? isGroupNew(targetGroup) : false;
 
     const updatedRoom: Room = {
       ...target,
@@ -467,6 +545,7 @@ export function App() {
       totalCards: outcome.totalCards,
       retainedFirstAttempts: outcome.retainedFirstAttempts,
       retentionPercent: outcome.retentionPercent,
+      isNewGroup: wasNewGroup,
       cardLogs,
     };
 
@@ -487,11 +566,12 @@ export function App() {
     setScreen('results');
   }
 
-  function handleUpdateDisplayName(name: string) {
+  function handleUpdateProfile(name: string, newGroupsPerDay: number) {
     commitDatasetAndSync(
       (prev) => ({
         ...prev,
         displayName: name,
+        newGroupsPerDay,
         updatedAt: new Date().toISOString(),
       }),
       [{ type: 'update_profile', displayName: name }]
@@ -509,7 +589,7 @@ export function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#f4f7fb] flex items-center justify-center text-sm font-medium text-slate-500">
+      <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center text-sm font-medium text-[var(--text-secondary)]">
         Loading...
       </div>
     );
@@ -519,9 +599,46 @@ export function App() {
     return <AuthScreen onSignIn={handleSignIn} onSignUp={handleSignUp} />;
   }
 
+  const newGroupsPerDay = dataset.newGroupsPerDay ?? 2;
   const activeRoom = dataset.rooms.find((r) => r.id === activeRoomId) || null;
   const activeGroup =
-    activeRoom?.groups.find((g) => g.id === activeGroupId) || null;
+    adhocPracticeGroup ||
+    activeRoom?.groups.find((g) => g.id === activeGroupId) ||
+    null;
+
+  // Determine next session for ResultsScreen
+  let nextSessionTitle: string | null = null;
+  let handleNextSession: (() => void) | undefined = undefined;
+
+  if (lastOutcome?.mode === 'today') {
+    const todayStats = computeDashboardStats(
+      dataset.rooms,
+      dataset.history,
+      new Date(),
+      newGroupsPerDay
+    );
+    const nextDue = todayStats.dueGroups[0];
+    if (nextDue) {
+      nextSessionTitle = nextDue.group.title;
+      handleNextSession = () =>
+        handleStartTodayReview(nextDue.roomId, nextDue.group.id);
+    }
+  } else if (lastOutcome?.mode === 'practice' && practiceRoomQueue.length > 0) {
+    const [nextItem, ...restQueue] = practiceRoomQueue;
+    const nextRoom = dataset.rooms.find((r) => r.id === nextItem.roomId);
+    const nextGroup = nextRoom?.groups.find((g) => g.id === nextItem.groupId);
+    if (nextRoom && nextGroup) {
+      nextSessionTitle = nextGroup.title;
+      handleNextSession = () => {
+        setPracticeRoomQueue(restQueue);
+        setActiveRoomId(nextItem.roomId);
+        setActiveGroupId(nextItem.groupId);
+        setAdhocPracticeGroup(null);
+        setLastOutcome(null);
+        setScreen('review');
+      };
+    }
+  }
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-page)] text-[var(--text-main)]">
@@ -533,7 +650,7 @@ export function App() {
           onSearchChange={setSearchQuery}
           rooms={dataset.rooms}
           displayName={dataset.displayName}
-          onStartReview={handleStartReview}
+          onStartReview={handleStartTodayReview}
           onNavigate={setScreen}
           syncState={syncState}
           syncError={syncError}
@@ -563,9 +680,10 @@ export function App() {
               displayName={dataset.displayName}
               rooms={dataset.rooms}
               history={dataset.history}
+              newGroupsPerDay={newGroupsPerDay}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
-              onStartReview={handleStartReview}
+              onStartTodayReview={handleStartTodayReview}
               onNavigate={setScreen}
             />
           )}
@@ -575,7 +693,9 @@ export function App() {
               rooms={dataset.rooms}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
-              onStartReview={handleStartReview}
+              onPracticeGroup={handlePracticeGroup}
+              onPracticeRoom={handlePracticeRoom}
+              onPracticeWeakCards={handlePracticeWeakCards}
               onUndoReplace={handleUndoReplace}
               onDeleteRoom={handleDeleteRoom}
               onNavigate={setScreen}
@@ -592,17 +712,22 @@ export function App() {
 
           {screen === 'review' && activeRoom && activeGroup && (
             <ReviewScreen
-              key={`${activeRoom.id}-${activeGroup.id}`}
+              key={`${reviewMode}-${activeRoom.id}-${activeGroup.id}`}
+              mode={reviewMode}
               room={activeRoom}
               group={activeGroup}
               onComplete={handleCompleteReview}
-              onBack={() => setScreen('dashboard')}
+              onBack={() =>
+                setScreen(reviewMode === 'practice' ? 'rooms' : 'dashboard')
+              }
             />
           )}
 
           {screen === 'results' && lastOutcome && (
             <ResultsScreen
               outcome={lastOutcome}
+              nextSessionTitle={nextSessionTitle}
+              onNextSession={handleNextSession}
               onBackToDashboard={() => setScreen('dashboard')}
               onBrowseRooms={() => setScreen('rooms')}
             />
@@ -612,7 +737,8 @@ export function App() {
             <SettingsScreen
               user={user}
               displayName={dataset.displayName}
-              onUpdateDisplayName={handleUpdateDisplayName}
+              newGroupsPerDay={newGroupsPerDay}
+              onUpdateProfile={handleUpdateProfile}
               onSignOut={handleSignOut}
               syncState={syncState}
               pendingOpsCount={pendingOps.length}

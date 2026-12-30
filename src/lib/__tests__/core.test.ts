@@ -214,6 +214,73 @@ describe('computeDashboardStats', () => {
     expect(stats.weakCards).toHaveLength(1);
     expect(stats.weakCards[0].card.id).toBe('c1');
   });
+
+  it('orders Today queue oldest overdue first and limits new groups per day', () => {
+    const now = new Date(2026, 11, 30, 12, 0, 0);
+    const makeCard = (dueDate: Date, reps: number) => ({
+      id: crypto.randomUUID(),
+      type: 'basic' as const,
+      q: 'Q',
+      a: 'A',
+      explain: '',
+      fsrs: { ...createNewFsrsCard(now), due: dueDate, reps },
+    });
+
+    const rooms: Room[] = [
+      {
+        id: 'r1',
+        name: 'Room 1',
+        section: 'Web',
+        previousVersion: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+        groups: [
+          {
+            id: 'g-due-today',
+            title: 'Due Today',
+            map: '',
+            cards: [makeCard(new Date(2026, 11, 30, 10, 0, 0), 1)],
+          },
+          {
+            id: 'g-oldest-overdue',
+            title: 'Oldest Overdue',
+            map: '',
+            cards: [makeCard(new Date(2026, 11, 25, 10, 0, 0), 2)],
+          },
+          {
+            id: 'g-new-1',
+            title: 'New 1',
+            map: '',
+            cards: [makeCard(new Date(2026, 11, 31, 10, 0, 0), 0)],
+          },
+          {
+            id: 'g-new-2',
+            title: 'New 2',
+            map: '',
+            cards: [makeCard(new Date(2026, 11, 31, 10, 0, 0), 0)],
+          },
+          {
+            id: 'g-new-3',
+            title: 'New 3',
+            map: '',
+            cards: [makeCard(new Date(2026, 11, 31, 10, 0, 0), 0)],
+          },
+        ],
+      },
+    ];
+
+    const stats = computeDashboardStats(rooms, [], now, 2);
+    expect(stats.dueGroups.map((g) => g.group.title)).toEqual([
+      'Oldest Overdue',
+      'Due Today',
+      'New 1',
+      'New 2',
+    ]);
+    expect(stats.newInQueueCount).toBe(2);
+    expect(stats.todayDoneCount).toBe(0);
+    expect(stats.todayTotalCount).toBe(4);
+    expect(stats.dueGroups[0].estimatedMinutes).toBe(1);
+  });
 });
 
 describe('bidi Arabic/English direction & <bdi> isolation', () => {

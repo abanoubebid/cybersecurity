@@ -81,6 +81,8 @@ export interface ReviewHistoryEntry {
   retainedFirstAttempts: number;
   /** Percentage 0-100 */
   retentionPercent: number;
+  /** Whether this group was a brand-new group when reviewed in Today mode */
+  isNewGroup?: boolean;
   /** Card-level logs for this session */
   cardLogs?: CardReviewLog[];
 }
@@ -96,9 +98,12 @@ export type Screen = 'dashboard' | 'rooms' | 'add-room' | 'review' | 'results' |
 
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'offline';
 
+export type ReviewMode = 'today' | 'practice';
+
 export interface UserDataset {
   rooms: Room[];
   history: ReviewHistoryEntry[];
   displayName: string;
+  newGroupsPerDay?: number;
   updatedAt: string;
 }

@@ -25,6 +25,7 @@ function emptyDataset(displayName: string): UserDataset {
     rooms: [],
     history: [],
     displayName,
+    newGroupsPerDay: 2,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -41,6 +42,10 @@ export function loadLocalDataset(userId: string, fallbackName: string): UserData
       rooms: migratedRooms,
       history: Array.isArray(parsed.history) ? parsed.history : [],
       displayName: parsed.displayName || fallbackName,
+      newGroupsPerDay:
+        typeof parsed.newGroupsPerDay === 'number' && parsed.newGroupsPerDay >= 0
+          ? parsed.newGroupsPerDay
+          : 2,
       updatedAt: parsed.updatedAt || new Date().toISOString(),
     };
   } catch {
@@ -229,11 +234,13 @@ export async function fetchCloudDataset(
     retentionPercent: row.score_percent,
   }));
 
+  const localExisting = loadLocalDataset(userId, fallbackName);
   const displayName = settingsRes.data?.display_name || fallbackName;
   const dataset: UserDataset = {
     rooms,
     history,
     displayName,
+    newGroupsPerDay: localExisting.newGroupsPerDay ?? 2,
     updatedAt: new Date().toISOString(),
   };
 

@@ -12,13 +12,14 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { Grade, Rating } from 'ts-fsrs';
-import { CardGroup, CardImage, Room, StudyCard } from '../types';
+import { CardGroup, CardImage, ReviewMode, Room, StudyCard } from '../types';
 import { getRatingPreviews, scheduleCardWithRating } from '../lib/fsrs';
 import { getBidiInputProps, hasArabic, splitMixedLine } from '../lib/bidi';
 import { BidiText } from './BidiText';
 import { ImageZoomModal } from './ImageZoomModal';
 
 export interface ReviewOutcome {
+  mode: ReviewMode;
   roomId: string;
   roomName: string;
   groupId: string;
@@ -31,6 +32,7 @@ export interface ReviewOutcome {
 }
 
 interface ReviewScreenProps {
+  mode: ReviewMode;
   room: Room;
   group: CardGroup;
   onComplete: (outcome: ReviewOutcome) => void;
@@ -101,6 +103,7 @@ function renderClozeText(text: string, revealed: boolean): React.ReactNode {
 }
 
 export const ReviewScreen: React.FC<ReviewScreenProps> = ({
+  mode,
   room,
   group,
   onComplete,
@@ -151,11 +154,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
     if (!answerVisible || !activeCard) return;
 
     const now = new Date();
-    const nextFsrs = scheduleCardWithRating(activeCard.fsrs, grade, now);
-    const updatedCard: StudyCard = {
-      ...activeCard,
-      fsrs: nextFsrs,
-    };
+    const updatedCard: StudyCard =
+      mode === 'practice'
+        ? activeCard
+        : {
+            ...activeCard,
+            fsrs: scheduleCardWithRating(activeCard.fsrs, grade, now),
+          };
 
     const nextUpdatedById = {
       ...updatedById,
@@ -198,6 +203,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
       totalCards > 0 ? Math.round((retainedFirstAttempts / totalCards) * 100) : 100;
 
     onComplete({
+      mode,
       roomId: room.id,
       roomName: room.name,
       groupId: group.id,
@@ -230,6 +236,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
       <div className="app-card overflow-hidden">
         {/* Dark Navy Top Bar */}
         <div className="bg-[var(--review-header)] text-white px-5 pt-4 pb-5 space-y-3">
+          {mode === 'practice' && (
+            <div className="text-center">
+              <span className="inline-block text-[11px] font-semibold px-3 py-0.5 rounded-full bg-white/15 text-white">
+                Practice - does not change your schedule
+              </span>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -486,9 +499,11 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({
                   className={`py-3 px-2 rounded-2xl font-semibold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs transition-all cursor-pointer ${buttonStyles[grade]}`}
                 >
                   <span>{label}</span>
-                  <span className="text-[11px] opacity-90 font-normal">
-                    {intervalLabel}
-                  </span>
+                  {mode === 'today' && (
+                    <span className="text-[11px] opacity-90 font-normal">
+                      {intervalLabel}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

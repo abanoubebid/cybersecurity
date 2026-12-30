@@ -29,20 +29,34 @@ export interface DueGroupItem {
   group: CardGroup;
   earliestDueDate: string;
   isOverdue: boolean;
+  isNew: boolean;
+  estimatedMinutes: number;
 }
 
 export interface DashboardStats {
   dueTodayCount: number;
   overdueCount: number;
+  newInQueueCount: number;
   roomsStudiedCount: number;
   retentionPercent: number;
   weeklyProgress: DailyProgressPoint[];
   consistencyDays: number;
   dueGroups: DueGroupItem[];
   weakCards: WeakCardItem[];
+  todayDoneCount: number;
+  todayTotalCount: number;
+  nextReviewDate: string | null;
 }
 
 const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+export function isGroupNew(group: CardGroup): boolean {
+  return group.cards.length > 0 && group.cards.every((c) => (c.fsrs.reps ?? 0) === 0);
+}
+
+export function estimateGroupMinutes(cardCount: number): number {
+  return Math.max(1, Math.ceil(cardCount * 0.5));
+}
 
 export function getStartOfWeekMonday(now: Date = new Date()): string {
   const local = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -53,38 +67,69 @@ export function getStartOfWeekMonday(now: Date = new Date()): string {
 }
 
 /**
- * Computes all dashboard statistics strictly from real user rooms, groups, cards, and review history.
+ * Computes all dashboard statistics and Today's Queue strictly from real user data.
  */
 export function computeDashboardStats(
   rooms: Room[],
   history: ReviewHistoryEntry[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  newGroupsPerDay = 2
 ): DashboardStats {
   const today = toLocalDateString(now);
 
+  const todayEntries = history.filter((h) => h.reviewedDate === today);
+  const newGroupsDoneToday = todayEntries.filter((h) => h.isNewGroup === true).length;
+  const todayDoneCount = todayEntries.length;
+
   let dueTodayCount = 0;
   let overdueCount = 0;
-  const dueGroups: DueGroupItem[] = [];
+  const dueOrOverdueReviewed: DueGroupItem[] = [];
+  const allNewGroups: DueGroupItem[] = [];
   const weakCards: WeakCardItem[] = [];
+  let nextReviewDate: string | null = null;
 
   for (const room of rooms) {
     for (const group of room.groups) {
       if (group.cards.length === 0) continue;
-      const overdue = isGroupOverdue(group, today);
-      const dueToday = isGroupDueToday(group, today);
 
-      if (overdue) overdueCount++;
-      else if (dueToday) dueTodayCount++;
+      const groupIsNew = isGroupNew(group);
+      const earliestDue = getGroupEarliestDueDate(group);
+      const estimatedMinutes = estimateGroupMinutes(group.cards.length);
 
-      if (overdue || dueToday) {
-        dueGroups.push({
+      if (groupIsNew) {
+        allNewGroups.push({
           roomId: room.id,
           roomName: room.name,
           section: room.section,
           group,
-          earliestDueDate: getGroupEarliestDueDate(group),
-          isOverdue: overdue,
+          earliestDueDate: earliestDue,
+          isOverdue: false,
+          isNew: true,
+          estimatedMinutes,
         });
+      } else {
+        const overdue = isGroupOverdue(group, today);
+        const dueToday = isGroupDueToday(group, today);
+
+        if (overdue) overdueCount++;
+        else if (dueToday) dueTodayCount++;
+
+        if (overdue || dueToday) {
+          dueOrOverdueReviewed.push({
+            roomId: room.id,
+            roomName: room.name,
+            section: room.section,
+            group,
+            earliestDueDate: earliestDue,
+            isOverdue: overdue,
+            isNew: false,
+            estimatedMinutes,
+          });
+        } else if (earliestDue > today) {
+          if (!nextReviewDate || earliestDue < nextReviewDate) {
+            nextReviewDate = earliestDue;
+          }
+        }
       }
 
       for (const card of group.cards) {
@@ -101,7 +146,25 @@ export function computeDashboardStats(
     }
   }
 
-  dueGroups.sort((a, b) => a.earliestDueDate.localeCompare(b.earliestDueDate));
+  // Oldest overdue first
+  dueOrOverdueReviewed.sort((a, b) => a.earliestDueDate.localeCompare(b.earliestDueDate));
+
+  // Limit new groups per day
+  const remainingNewAllowance = Math.max(0, newGroupsPerDay - newGroupsDoneToday);
+  const allowedNewGroups = allNewGroups.slice(0, remainingNewAllowance);
+
+  // If there are remaining new groups deferred to tomorrow, tomorrow is a next review date if earlier
+  if (allNewGroups.length > remainingNewAllowance) {
+    const tomorrow = addDaysToDateString(today, 1);
+    if (!nextReviewDate || tomorrow < nextReviewDate) {
+      nextReviewDate = tomorrow;
+    }
+  }
+
+  const dueGroups = [...dueOrOverdueReviewed, ...allowedNewGroups];
+  const newInQueueCount = allowedNewGroups.length;
+  const todayTotalCount = todayDoneCount + dueGroups.length;
+
   weakCards.sort((a, b) => {
     const lapseDiff = (b.card.fsrs.lapses ?? 0) - (a.card.fsrs.lapses ?? 0);
     if (lapseDiff !== 0) return lapseDiff;
@@ -168,11 +231,15 @@ export function computeDashboardStats(
   return {
     dueTodayCount,
     overdueCount,
+    newInQueueCount,
     roomsStudiedCount,
     retentionPercent,
     weeklyProgress,
     consistencyDays,
     dueGroups,
     weakCards,
+    todayDoneCount,
+    todayTotalCount,
+    nextReviewDate,
   };
 }

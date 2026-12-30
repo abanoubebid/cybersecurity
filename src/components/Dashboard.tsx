@@ -29,9 +29,10 @@ interface DashboardProps {
   displayName: string;
   rooms: Room[];
   history: ReviewHistoryEntry[];
+  newGroupsPerDay: number;
   searchQuery: string;
   onSearchChange: (q: string) => void;
-  onStartReview: (roomId: string, groupId: string) => void;
+  onStartTodayReview: (roomId: string, groupId: string) => void;
   onNavigate: (screen: Screen) => void;
 }
 
@@ -55,12 +56,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
   displayName,
   rooms,
   history,
+  newGroupsPerDay,
   searchQuery,
   onSearchChange,
-  onStartReview,
+  onStartTodayReview,
   onNavigate,
 }) => {
-  const stats = computeDashboardStats(rooms, history);
+  const stats = computeDashboardStats(rooms, history, new Date(), newGroupsPerDay);
   const query = searchQuery.trim().toLowerCase();
 
   const dueQueue = stats.dueGroups.filter(
@@ -206,7 +208,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             type="button"
             onClick={() => {
               if (nextGroupToReview) {
-                onStartReview(nextGroupToReview.roomId, nextGroupToReview.group.id);
+                onStartTodayReview(nextGroupToReview.roomId, nextGroupToReview.group.id);
               } else if (rooms.length > 0) {
                 onNavigate('rooms');
               } else {
@@ -217,9 +219,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           >
             <span>
               {nextGroupToReview
-                ? 'Continue Reviewing'
+                ? "Start today's review"
                 : rooms.length > 0
-                  ? 'Browse Rooms'
+                  ? 'Practice Rooms'
                   : 'Add First Room'}
             </span>
             <Play className="w-4 h-4 fill-current" />
@@ -229,41 +231,71 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Lower Two-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Today's Due & Overdue Groups Queue */}
+        {/* Today's Due, Overdue & New Groups Queue */}
         <section className="lg:col-span-7 app-card p-5">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-[10px] bg-[var(--pill-due-bg)] text-[var(--blue-primary)] flex items-center justify-center">
                 <Layers className="w-4 h-4" />
               </div>
-              <h2 className="text-base sm:text-lg font-bold text-[var(--text-main)]">
-                Today&apos;s Queue
-              </h2>
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-[var(--text-main)]">
+                  Today
+                </h2>
+                {stats.todayTotalCount > 0 && (
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {stats.todayDoneCount} of {stats.todayTotalCount} done
+                  </p>
+                )}
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('rooms')}
-              className="text-xs sm:text-sm font-semibold text-[var(--blue-primary)] hover:opacity-80 inline-flex items-center gap-0.5 cursor-pointer"
-            >
-              <span>See all</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
+
+            <div className="flex items-center gap-3">
+              {nextGroupToReview && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onStartTodayReview(
+                      nextGroupToReview.roomId,
+                      nextGroupToReview.group.id
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <span>Start today&apos;s review</span>
+                  <Play className="w-3 h-3 fill-current" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onNavigate('rooms')}
+                className="text-xs sm:text-sm font-semibold text-[var(--blue-primary)] hover:opacity-80 inline-flex items-center gap-0.5 cursor-pointer"
+              >
+                <span>Practice</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {dueQueue.length === 0 ? (
-            <div className="py-10 px-4 text-center rounded-[10px] bg-[var(--bg-page)] border border-dashed border-[var(--border-card)]">
-              <p className="text-sm font-medium text-[var(--text-secondary)]">
+            <div className="py-10 px-4 text-center rounded-[10px] bg-[var(--bg-page)] border border-dashed border-[var(--border-card)] space-y-2">
+              <p className="text-sm font-bold text-[var(--text-main)]">
                 {rooms.length === 0
                   ? 'No rooms added yet.'
                   : query
                     ? 'No due groups match your search.'
-                    : 'No groups due today. Great work!'}
+                    : 'All done for today'}
               </p>
+              {rooms.length > 0 && !query && stats.nextReviewDate && (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Next review date: {formatDisplayDate(stats.nextReviewDate)}
+                </p>
+              )}
               {rooms.length === 0 && (
                 <button
                   type="button"
                   onClick={() => onNavigate('add-room')}
-                  className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer"
+                  className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   Add Room
@@ -296,14 +328,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                               item.isOverdue
                                 ? 'bg-[var(--pill-overdue-bg)] text-[var(--pill-overdue-text)]'
-                                : 'bg-[var(--pill-due-bg)] text-[var(--pill-due-text)]'
+                                : item.isNew
+                                  ? 'bg-[var(--stat-studied-bg)] text-[var(--stat-studied-icon)]'
+                                  : 'bg-[var(--pill-due-bg)] text-[var(--pill-due-text)]'
                             }`}
                           >
-                            {item.isOverdue ? `${daysOverdue}d overdue` : 'due today'}
+                            {item.isOverdue
+                              ? `${daysOverdue}d overdue`
+                              : item.isNew
+                                ? 'New'
+                                : 'due today'}
                           </span>
                         </div>
                         <div className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">
-                          <BidiText text={item.roomName} as="span" /> • {item.group.cards.length} cards • Last:{' '}
+                          <BidiText text={item.roomName} as="span" /> • {item.group.cards.length}{' '}
+                          {item.group.cards.length === 1 ? 'card' : 'cards'} • ~{item.estimatedMinutes} min • Last:{' '}
                           {formatDisplayDate(lastReviewed)}
                         </div>
                       </div>
@@ -311,7 +350,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => onStartReview(item.roomId, item.group.id)}
+                      onClick={() => onStartTodayReview(item.roomId, item.group.id)}
                       className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold transition-opacity cursor-pointer"
                     >
                       <span>Review</span>
@@ -448,7 +487,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onStartReview(item.roomId, item.groupId)}
+                  onClick={() => onStartTodayReview(item.roomId, item.groupId)}
                   className="shrink-0 px-3 py-1.5 rounded-[10px] bg-[var(--blue-primary)] hover:opacity-95 text-white text-xs font-semibold cursor-pointer"
                 >
                   Review Group

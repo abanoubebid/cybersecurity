@@ -14,7 +14,8 @@ import { isCloudConfigured } from '../lib/supabase';
 interface SettingsScreenProps {
   user: UserProfile;
   displayName: string;
-  onUpdateDisplayName: (name: string) => void;
+  newGroupsPerDay: number;
+  onUpdateProfile: (name: string, newGroupsPerDay: number) => void;
   onSignOut: () => void;
   syncState: SyncState;
   pendingOpsCount: number;
@@ -26,7 +27,8 @@ interface SettingsScreenProps {
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   user,
   displayName,
-  onUpdateDisplayName,
+  newGroupsPerDay,
+  onUpdateProfile,
   onSignOut,
   syncState,
   pendingOpsCount,
@@ -35,13 +37,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onInstallPwa,
 }) => {
   const [nameInput, setNameInput] = useState(displayName);
+  const [limitInput, setLimitInput] = useState(String(newGroupsPerDay));
   const [savedNotice, setSavedNotice] = useState(false);
 
   function handleSaveName(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = nameInput.trim();
     if (!trimmed) return;
-    onUpdateDisplayName(trimmed);
+    const parsedLimit = Math.max(0, Math.min(20, Number(limitInput) || 0));
+    setLimitInput(String(parsedLimit));
+    onUpdateProfile(trimmed, parsedLimit);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2500);
   }
@@ -65,7 +70,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <h2 className="text-base font-bold text-[var(--text-main)]">Profile</h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-500 mb-1">
               Display Name
@@ -74,6 +79,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               type="text"
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#111c33] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">
+              New Groups Per Day
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={20}
+              value={limitInput}
+              onChange={(e) => setLimitInput(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-[#111c33] focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
             />
           </div>

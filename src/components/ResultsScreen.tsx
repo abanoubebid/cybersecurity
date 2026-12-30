@@ -1,16 +1,20 @@
 import React from 'react';
-import { BookOpen, Home, Trophy } from 'lucide-react';
+import { BookOpen, Home, Play, Trophy } from 'lucide-react';
 import { ReviewOutcome } from './ReviewScreen';
 import { BidiText } from './BidiText';
 
 interface ResultsScreenProps {
   outcome: ReviewOutcome;
+  nextSessionTitle?: string | null;
+  onNextSession?: () => void;
   onBackToDashboard: () => void;
   onBrowseRooms: () => void;
 }
 
 export const ResultsScreen: React.FC<ResultsScreenProps> = ({
   outcome,
+  nextSessionTitle,
+  onNextSession,
   onBackToDashboard,
   onBrowseRooms,
 }) => {
@@ -43,11 +47,18 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
         </div>
 
         <div className="relative z-10 space-y-1">
-          <h1 className="text-2xl font-extrabold tracking-tight">Group Complete!</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            {outcome.mode === 'practice' ? 'Practice Complete!' : 'Group Complete!'}
+          </h1>
           <BidiText
             text={`${outcome.roomName} — ${outcome.groupTitle}`}
             className="text-sm text-slate-300"
           />
+          {outcome.mode === 'practice' && (
+            <p className="text-xs font-semibold text-blue-300 pt-1">
+              Practice - does not change your schedule
+            </p>
+          )}
         </div>
 
         {/* Circular Progress Ring + Retention */}
@@ -86,13 +97,26 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
             </div>
             <div className="text-sm font-medium text-slate-300">First-Attempt Recall</div>
             <div className="text-[11px] text-slate-400 mt-1">
-              Scheduled automatically with FSRS
+              {outcome.mode === 'practice'
+                ? 'Schedule & retention unchanged'
+                : 'Scheduled automatically with FSRS'}
             </div>
           </div>
         </div>
 
         {/* Actions */}
         <div className="relative z-10 space-y-3 pt-2">
+          {nextSessionTitle && onNextSession && (
+            <button
+              type="button"
+              onClick={onNextSession}
+              className="w-full py-3.5 rounded-[10px] bg-[var(--btn-correct)] hover:opacity-95 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span className="truncate">Next: {nextSessionTitle}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onBackToDashboard}
@@ -108,7 +132,7 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
             className="w-full py-3 rounded-[10px] bg-white/10 hover:bg-white/15 text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <BookOpen className="w-4 h-4" />
-            <span>Browse Rooms</span>
+            <span>Practice Rooms</span>
           </button>
         </div>
       </div>
