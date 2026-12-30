@@ -236,17 +236,43 @@ describe('bidi Arabic/English direction & <bdi> isolation', () => {
     });
   });
 
-  it('isolates English terms and commands inside Arabic lines', () => {
-    const shodanLine =
-      'Shodan يفحص الأجهزة المتصلة بالإنترنت ← يسجل الخدمة والبورتات والمالك والمكان ← تعرف الأجهزة المعرضة للثغرات';
-    const shodanSegs = splitMixedLine(shodanLine);
-    expect(shodanSegs[0]).toEqual({ text: 'Shodan', isLtrRun: true });
-    expect(shodanSegs[1].text).toContain('يفحص الأجهزة');
-    expect(shodanSegs[1].text).toContain('←');
+  it('wraps only full commands/code in <bdi dir="ltr"> and leaves single English words & parentheses untouched', () => {
+    // 1. Single English word + Arabic parentheses
+    const case1 = 'بيعمل scan (يفحص) للأجهزة المتصلة بالإنترنت';
+    expect(getTextDir(case1)).toBe('rtl');
+    expect(splitMixedLine(case1)).toEqual([{ text: case1, isLtrRun: false }]);
 
-    const cmdLine = 'استخدم nmap -sV على port:21 مع org:"Amazon.com"';
-    const cmdSegs = splitMixedLine(cmdLine);
-    const ltrTokens = cmdSegs.filter((s) => s.isLtrRun).map((s) => s.text);
-    expect(ltrTokens).toEqual(['nmap -sV', 'port:21', 'org:"Amazon.com"']);
+    // 2. Key:value filter + single English word
+    const case2 = 'اكتب org:"Amazon.com" في Shodan';
+    expect(getTextDir(case2)).toBe('rtl');
+    expect(splitMixedLine(case2)).toEqual([
+      { text: 'اكتب ', isLtrRun: false },
+      { text: 'org:"Amazon.com"', isLtrRun: true },
+      { text: ' في Shodan', isLtrRun: false },
+    ]);
+
+    // 3. Single command name + standalone flags (-v, -p)
+    const case3 = 'في nc، إيه وظيفة -v و -p؟';
+    expect(getTextDir(case3)).toBe('rtl');
+    expect(splitMixedLine(case3)).toEqual([
+      { text: 'في nc، إيه وظيفة ', isLtrRun: false },
+      { text: '-v', isLtrRun: true },
+      { text: ' و ', isLtrRun: false },
+      { text: '-p', isLtrRun: true },
+      { text: '؟', isLtrRun: false },
+    ]);
+
+    // 4. Shodan + Arabic + arrows
+    const case4 = 'Shodan يفحص الأجهزة ← يسجل الخدمة';
+    expect(getTextDir(case4)).toBe('rtl');
+    expect(splitMixedLine(case4)).toEqual([{ text: case4, isLtrRun: false }]);
+
+    // Multi-word command + flags
+    const case5 = 'استخدم nmap -sV و man nc على port:21';
+    expect(
+      splitMixedLine(case5)
+        .filter((s) => s.isLtrRun)
+        .map((s) => s.text)
+    ).toEqual(['nmap -sV', 'man nc', 'port:21']);
   });
 });

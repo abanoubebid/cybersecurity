@@ -35,13 +35,23 @@ export interface BidiSegment {
 }
 
 /**
- * Splits a single line of Arabic/mixed text into segments, isolating contiguous
- * English terms, commands, flags, URLs, and key:value pairs (e.g. `nmap -sV`,
- * `port:21`, `org:"Amazon.com"`) as `isLtrRun: true` so they can be wrapped in
- * `<bdi dir="ltr">`.
+ * Matches ONLY full commands, CLI flags, key:value/filter expressions, URLs,
+ * or file paths inside Arabic text — never single plain English words, and
+ * never surrounding spaces or Arabic-context parentheses.
  */
-const LTR_RUN_REGEX =
-  /[A-Za-z0-9_./~$-](?:[A-Za-z0-9_./~$:=?&%#@+*"'()-]| (?=[A-Za-z0-9_./~$:=?&%#@+*"'(-]))*/g;
+const COMMAND_OR_CODE_REGEX = new RegExp(
+  [
+    // 1. URLs or Unix/home paths (excluding trailing punctuation/brackets)
+    String.raw`(?:https?:\/\/|\/[A-Za-z0-9_.-]|~\/)[^\s\u0600-\u06FF()[\]{}،؛؟]+`,
+    // 2. Key:value or key=value filters (e.g. org:"Amazon.com", port:21, id=123)
+    String.raw`[A-Za-z][A-Za-z0-9_.-]*[:=](?:"[^"\n]+"|'[^'\n]+'|[^\s\u0600-\u06FF()[\]{}،؛؟]+)`,
+    // 3. Multi-word commands (e.g. nmap -sV, man nc, curl -I 10.10.10.1)
+    String.raw`[A-Za-z][A-Za-z0-9_.-]*(?:\s+(?:--?[A-Za-z0-9][A-Za-z0-9_-]*|[A-Za-z0-9_./:-]+))+`,
+    // 4. Standalone CLI flags (e.g. -v, -p, -l, --help)
+    String.raw`(?<![A-Za-z0-9-])--?[A-Za-z0-9][A-Za-z0-9_-]*`,
+  ].join('|'),
+  'g'
+);
 
 export function splitMixedLine(line: string): BidiSegment[] {
   if (!hasArabic(line)) {
@@ -51,14 +61,9 @@ export function splitMixedLine(line: string): BidiSegment[] {
   const segments: BidiSegment[] = [];
   let lastIndex = 0;
 
-  for (const match of line.matchAll(LTR_RUN_REGEX)) {
+  for (const match of line.matchAll(COMMAND_OR_CODE_REGEX)) {
     const idx = match.index ?? 0;
-    let token = match[0];
-
-    // Trim trailing spaces if any
-    const trimmed = token.replace(/\s+$/, '');
-    const trailingSpaces = token.slice(trimmed.length);
-    token = trimmed;
+    const token = match[0];
 
     if (idx > lastIndex) {
       segments.push({ text: line.slice(lastIndex, idx), isLtrRun: false });
@@ -66,11 +71,8 @@ export function splitMixedLine(line: string): BidiSegment[] {
     if (token.length > 0) {
       segments.push({ text: token, isLtrRun: true });
     }
-    if (trailingSpaces.length > 0) {
-      segments.push({ text: trailingSpaces, isLtrRun: false });
-    }
 
-    lastIndex = idx + match[0].length;
+    lastIndex = idx + token.length;
   }
 
   if (lastIndex < line.length) {
